@@ -740,3 +740,20 @@ test('host-name writes treat DSH 0.2 false as rejection', async () => {
   const { writeHostName } = loadClientBundle().moduleExports.__internals;
   await assert.rejects(() => writeHostName({ set: async () => false }, 'new name'));
 });
+
+test('host meta labels the Cindy handshake identity and shows the plugin release', async () => {
+  const status = {
+    state: 'connected',
+    login: { authenticated: true },
+    pluginVersion: '0.1.49',
+    host: { deviceId: 'host-device', deviceName: 'DSH Host', appVersion: '0.1.82' },
+  };
+  const page = pageHarness(makeScope({ transportEnabled: true }), async () => ({ ok: true, json: async () => ({ ok: true, status }) }));
+  const cleanup = await page.start();
+  try {
+    const html = page.html();
+    assert.match(html, /Cindy 握手身份 0\.1\.82/);
+    assert.match(html, /插件版本 0\.1\.49/);
+    assert.doesNotMatch(html, /· Cindy 0\.1\.82/);
+  } finally { cleanup(); }
+});

@@ -168,6 +168,20 @@ Verification rules:
   and the account's device directory resolved real names/platforms
   (`<phone>`/android, `YOP`/win32).
 
+### Remote desktop is refused, and the client blames the version
+
+`device-link:remote-desktop:v1` (offer/get/answer/ice/stop) is Cindy's WebRTC screen
+share with input injection, served by the desktop app
+(`Cindy/docs/dev-rules/remote-desktop-connectivity.md`,
+`apps/desktop/src/main/remote-desktop/windowsHost.ts`). This Host has no screen
+capture or input path, so the family stays fail-closed: `tools/channel-audit.mjs`
+lists it as a plan-rule exclusion and `tools/acceptance.mjs` asserts
+`CHANNEL_NOT_ALLOWED`. A Cindy client renders that refusal as "upgrade the desktop
+Cindy app", because it reads a missing channel as an old app version. That wording
+belongs to the client, not to this bundle: neither a plugin release bump nor a
+different `HOST_APP_VERSION` makes remote desktop work, and the `0.1.82` on the
+settings card is the handshake identity, not an installed Cindy version.
+
 <!-- state: history -->
 ## Evolution history
 

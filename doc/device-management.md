@@ -18,6 +18,12 @@ Cindy 手机源码 apps/mobile/src/auth/deviceId.ts 的 ensureDeviceId 在 secur
 
 该值是 Cindy 协议 appVersion 的兼容标识，不是本插件发布版本，也不代表插件变成官方桌面端。hello、link-accept、status 均引用 src/host-version.js。本次不擅改插件 package version。
 
+## 远程桌面不在本 Host 的能力范围内
+
+Cindy 的远程桌面走 `device-link:remote-desktop:v1`（offer/get/answer/ice/stop），由桌面端用 WebRTC 分享屏幕并接收输入。本 Host 没有屏幕采集与输入注入，只服务会话/消息/审批/todo/goal 等通道，因此该家族按 fail-closed 拒绝：`tools/channel-audit.mjs` 把它列为 plan rule 排除项，`tools/acceptance.mjs` 断言它返回 `CHANNEL_NOT_ALLOWED`。
+
+Cindy 客户端把这条拒绝显示成「无法连接远程桌面：请升级电脑端 Cindy 后使用远程桌面。」。这句文案来自客户端，它把「通道不存在」理解成「桌面端版本过旧」，本插件改不了它。因此升级插件版本或改动 `HOST_APP_VERSION` 都不会让远程桌面可用；设置卡片里的 `0.1.82` 是握手身份，不代表本机安装了该版本的 Cindy。真要支持远程桌面，需要新增屏幕采集与输入子系统，属于另一项工作。
+
 ## 回归验证
 
 2026-10-20 运行 `node --test`：698 项，697 通过，1 跳过，0 失败。覆盖删除确认、离线限制、服务失败、身份切换迟到结果、身份持久化失败与并发、版本一致性；未向真实账号发送 DELETE。`git diff --check` 通过。
