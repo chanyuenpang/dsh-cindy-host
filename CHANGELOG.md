@@ -13,6 +13,12 @@
 - Label the settings-card host line as **Cindy handshake identity** and show the **plugin release** separately (`· Cindy 握手身份 0.1.82 · 插件版本 0.1.49`), removing the "an installed Cindy desktop" misread that misdirected remote-desktop troubleshooting. Tests, README, device-management doc and the DeviceLink protocol truth doc updated. — by **@Luckyre** in [#3](https://github.com/chanyuenpang/dsh-cindy-host/pull/3); merge resolved the README conflict with 0.1.52, full suite 1393 pass / 0 fail.
 
 
+## 0.1.53 — 2026-12-12
+
+- Label the settings-card host line as the **Cindy handshake identity** and show the **plugin release** separately (`· Cindy 握手身份 0.1.82 · 插件版本 0.1.53`), removing the "installed Cindy desktop" misread that misdirected remote-desktop troubleshooting. Community contribution by **@Luckyre** in [#3](https://github.com/chanyuenpang/dsh-cindy-host/pull/3); merge adapted the README to 0.1.52, full suite 1393 pass / 0 fail.
+- Add a contributor-credits section to this changelog.
+- Include everything from 0.1.52: exact DSH `0.3.0-alpha.1` and Schemastery `3.20.0-alpha.4` peers.
+
 ## 0.1.52 — 2026-12-12
 
 - Add exact DSH `0.3.0-alpha.1` and Schemastery `3.20.0-alpha.4` peers. Exercise session events with the native session data provider on this SDK. Previous carriers, Cindy wire protocol and handshake identity are unchanged.
