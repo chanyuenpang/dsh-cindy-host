@@ -13,6 +13,11 @@
 - Label the settings-card host line as **Cindy handshake identity** and show the **plugin release** separately (`· Cindy 握手身份 0.1.82 · 插件版本 0.1.49`), removing the "an installed Cindy desktop" misread that misdirected remote-desktop troubleshooting. Tests, README, device-management doc and the DeviceLink protocol truth doc updated. — by **@Luckyre** in [#3](https://github.com/chanyuenpang/dsh-cindy-host/pull/3); merge resolved the README conflict with 0.1.52, full suite 1393 pass / 0 fail.
 
 
+## 0.1.54 — 2026-12-13
+
+- Add the exact DSH `0.3.0-rc.1` Agent/Session/Settings peers. Verified that all four `0.3.0-rc.1` SDK packages (`dsh-session`, `dsh-agent`, `dsh-settings`, `dsh-app-boot`) are byte-identical to the `0.3.0-alpha.1` releases that passed the full 0.1.52 verification matrix, differing only in their manifests (version fields and cordis `~4.2.0` final). Isolated compat smoke passes 7/7 against a real `0.3.0-rc.1` runtime. The plugin Schemastery peer now also admits `3.20.0` final (the version the `0.3.0-rc.1` runtime actually resolves).
+- Cindy handshake identity `0.1.82` and DeviceLink protocol 1 unchanged.
+
 ## 0.1.53 — 2026-12-12
 
 - Label the settings-card host line as the **Cindy handshake identity** and show the **plugin release** separately (`· Cindy 握手身份 0.1.82 · 插件版本 0.1.53`), removing the "installed Cindy desktop" misread that misdirected remote-desktop troubleshooting. Community contribution by **@Luckyre** in [#3](https://github.com/chanyuenpang/dsh-cindy-host/pull/3); merge adapted the README to 0.1.52, full suite 1393 pass / 0 fail.
