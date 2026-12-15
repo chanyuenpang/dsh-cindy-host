@@ -26,11 +26,12 @@ function loadClientBundle(environment = {}) {
     },
   };
   // eslint-disable-next-line no-new-func -- the bundle is a classic script by design
-  new Function('window', 'fetch', 'setInterval', 'clearInterval', source)(
+  new Function('window', 'fetch', 'setInterval', 'clearInterval', 'navigator', source)(
     fakeWindow,
     environment.fetch ?? globalThis.fetch,
     environment.setInterval ?? globalThis.setInterval,
     environment.clearInterval ?? globalThis.clearInterval,
+    environment.navigator ?? { language: 'zh-CN' },
   );
   assert.ok(registration, 'the bundle must self-register through window.__ModuleLoader__.load');
   assert.equal(registration.id, 'dsh-cindy-host', 'client module identity must match the npm bundle name');
