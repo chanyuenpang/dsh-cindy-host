@@ -239,12 +239,15 @@ registry 发布不再依赖本机 npm 登录或逐次 2FA。`.github/workflows/p
 不发布，显式 `publish=true` 才尝试发布）：
 
 1. 校验 tag 等于 `v<package.json version>`；
-2. `npm install -g npm@latest`、`npm ci`、`npm test`、`npm run audit:channels`；
+2. `npm install -g npm@latest`、`npm ci`、`npm test`；
 3. `node tools/verify-dsh-release.mjs`：打包当前树，把 `package.json` 中最新的 DSH peer 装进临时项目，
    跑 `tools/dsh-compat-smoke.mjs`，再把 tarball 装进全新的隔离 DSH home/profile，做 compose、回环 Web
    激活和 status/provider/project 检查；进程由该门禁创建并停止；
 4. 用 npm OIDC 可信发布执行 `npm publish --access public --provenance`（不需要 `NODE_AUTH_TOKEN`）；
    若该版本已在 npm 上则跳过发布。
+
+`npm run audit:channels` 需要本机的 Cindy 源码 checkout，GitHub 托管 runner 上没有该 checkout，因此
+它仍是打 tag 前在本机执行的发布门禁；CI 自动门禁覆盖测试套件和隔离 DSH 兼容验证。
 
 一次性配置（已完成于 2026-12-15，修改时需要 npm 账号本人 2FA）：npm 包 `dsh-cindy-host` 的
 Trusted Publishing 设置为 GitHub，repository `chanyuenpang/dsh-cindy-host`，workflow 文件名

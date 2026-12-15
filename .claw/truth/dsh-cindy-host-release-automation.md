@@ -5,7 +5,7 @@
 
 Publishing is tag-driven. Pushing a `v<package.json version>` tag runs `.github/workflows/publish.yml`
 on a GitHub-hosted `windows-latest` runner with Node `24.22.3`. The workflow verifies the tag against
-`package.json`, runs `npm ci`, the full `npm test`, `npm run audit:channels`, and
+`package.json`, runs `npm ci`, the full `npm test`, and
 `node tools/verify-dsh-release.mjs`. That gate packs the current tree, installs the newest DSH peer
 declared in `package.json` into a throwaway npm project, runs `tools/dsh-compat-smoke.mjs`, then
 installs the packed tarball into a fresh isolated DSH home/profile, composes it, and verifies loopback
@@ -13,6 +13,10 @@ Web activation, plugin status, provider and project reads. It owns and stops its
 Publication uses npm OIDC trusted publishing (`id-token: write`, no `NODE_AUTH_TOKEN`, `--provenance`)
 and skips a version that already exists on npm. Manual `workflow_dispatch` runs verification by default
 and publishes only with an explicit `publish=true` input.
+
+`npm run audit:channels` is not part of the GitHub-hosted workflow because it requires a local Cindy
+source checkout; it remains a local pre-tag release gate. The CI gate covers the test suite and the
+isolated DSH compatibility verification.
 
 The npm trust relationship was created on 2026-12-15: provider GitHub, repository
 `chanyuenpang/dsh-cindy-host`, workflow `publish.yml`, permissions `publish, stage publish`, trust id

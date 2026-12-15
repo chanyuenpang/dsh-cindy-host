@@ -38,7 +38,6 @@ jobs:
       - run: npm install -g npm@latest
       - run: npm ci
       - run: npm test
-      - run: npm run audit:channels
       - run: node tools/verify-dsh-release.mjs
 
       - name: Publish unless already on npm
