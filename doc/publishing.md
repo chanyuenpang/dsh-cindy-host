@@ -90,9 +90,9 @@ dsh plugin --profile <profile> add dsh-cindy-host@<version>
 [ ] 4. npm pack --dry-run → 人眼过一遍文件清单（不得出现 .sandbox/、凭据、日志、.claw/runtime）
 [ ] 5. 干净 profile 安装验证：Gate 1 compose 通过；Gate 2 起得来、无登录提示、卡片作为
        window.__DSH_BOOT__ 的 dsh-cindy-host 条目被服务
-[ ] 6. 发布：npm publish（或私有 registry / 仅发 tarball）
-[ ] 7. 装到真机 profile → 按 doc/releasing.md §4 重启（先告知、留 60s）→ 真机复测本轮针对的现象
-[ ] 8. 打 tag 并把 tag 推到远端，便于回滚与追溯
+[ ] 6. 在 main 上提交、打 `v<version>` tag 并推送到远端；tag push 触发 GitHub Actions 自动发布（见 §5.7）
+[ ] 7. 在 GitHub Actions 确认 workflow 成功，并核对 registry 上的版本与产物身份
+[ ] 8. 需要时再装到真机 profile → 按 doc/releasing.md §4 重启（先告知、留 60s）→ 真机复测本轮针对的现象
 ```
 
 第 5 步是**唯一能证明"别人装得上"的一步**，不能省：本地 link 装法掩盖掉的白名单、原生依赖、
@@ -231,6 +231,25 @@ dsh --profile <干净 profile> --no-open --port <port>
 
 只做 compose 不够：**缺一个导出同样能让 compose 通过**，它到加载时才炸，而且 DSH 把加载失败的
 entry 当作致命错误（整个 profile 起不来）。`0.1.1` 就是 compose 通过、加载失败。
+
+### 5.7 自动发布（GitHub Actions 可信发布）
+
+registry 发布不再依赖本机 npm 登录或逐次 2FA。`.github/workflows/publish.yml` 在 `v*` tag 推送时
+（也支持手动 dispatch）在 GitHub 的 `windows-latest` 上运行 Node `24.22.3`：
+
+1. 校验 tag 等于 `v<package.json version>`；
+2. `npm install -g npm@latest`、`npm ci`、`npm test`、`npm run audit:channels`；
+3. `node tools/verify-dsh-release.mjs`：打包当前树，把 `package.json` 中最新的 DSH peer 装进临时项目，
+   跑 `tools/dsh-compat-smoke.mjs`，再把 tarball 装进全新的隔离 DSH home/profile，做 compose、回环 Web
+   激活和 status/provider/project 检查；进程由该门禁创建并停止；
+4. 用 npm OIDC 可信发布执行 `npm publish --access public --provenance`（不需要 `NODE_AUTH_TOKEN`）；
+   若该版本已在 npm 上则跳过发布。
+
+一次性配置（已完成于 2026-12-15，修改时需要 npm 账号本人 2FA）：npm 包 `dsh-cindy-host` 的
+Trusted Publishing 设置为 GitHub，repository `chanyuenpang/dsh-cindy-host`，workflow 文件名
+`publish.yml`，permissions 为 publish + stage publish，trust id 为
+`9b57c4ee-ebc0-4499-9c76-dedddcbb8100`。本机不保存发布 token。旧的网页 OTP/`npm publish` 流程
+仅作为 Actions 或可信发布不可用时的交互式兜底。
 
 ## 6. 回滚与撤版
 

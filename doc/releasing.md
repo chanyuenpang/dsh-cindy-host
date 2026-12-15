@@ -5,6 +5,9 @@
 
 适用：`dsh-cindy-host`（DSH ⇄ Cindy 手机客户端桥接插件）。
 
+> npm registry 上的发布已改为 tag 驱动的 GitHub Actions 自动流程（见
+> [publishing.md §5.7](<publishing.md>)）；本文的"发布"指把已验证版本部署到真机 profile 并重启。
+
 ---
 
 ## 0. 一句话流程
