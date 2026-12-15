@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -206,7 +206,11 @@ export async function apply(ctx) { await ctx.workspaceRegistry.create(${JSON.str
   assert.ok(Array.isArray(providers.result.providers) && Array.isArray(providers.result.providerOrder));
   const projects = await call('local-db:recent-workdirs:list');
   assert.equal(projects.ok, true, JSON.stringify(projects));
-  assert.ok(projects.result.some(row => row.path === fixtureProject), 'registered empty project was not returned');
+  const expectedProject = realpathSync.native(fixtureProject);
+  const registeredProject = projects.result.some(row => {
+    try { return realpathSync.native(row.path) === expectedProject; } catch { return row.path === fixtureProject; }
+  });
+  assert.ok(registeredProject, `registered empty project was not returned (got ${projects.result.length} rows)`);
   const page = await fetchLocal(base, { headers });
   assert.ok(page.ok);
   const html = await page.text();
