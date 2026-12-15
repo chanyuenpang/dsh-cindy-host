@@ -32,7 +32,12 @@ export function selectSessionRows(rows, { limit, status, includePinned } = {}) {
 export function createSessionControllerSource({
   sessionController, subscribe, readTitles, readSessionMeta, readActivityEvidence,
   readSessionSummary, readActiveSessions, strictCore = typeof readSessionSummary === 'function',
-  listTimeoutMs = 5_000, titleRefreshBudget = 16, evidenceConcurrency = 2,
+  // `listTimeoutMs` aborts one native catalog read; `listBudgetMs` is the caller-visible
+  // deadline for a whole list call, queueing behind a shared catalog flight included.
+  // Cindy controllers wait 12s on a sessions:list invoke, so the budget must stay under
+  // that deadline and leave room for compression and delivery; a hung native read still
+  // fails fast at `listTimeoutMs` and retries inside the budget.
+  listTimeoutMs = 5_000, listBudgetMs = 10_000, titleRefreshBudget = 16, evidenceConcurrency = 2,
   evidenceCacheSize = 1024, now = () => Date.now(),
 }) {
   if (!sessionController) throw new Error('createSessionControllerSource requires sessionController');
@@ -57,7 +62,20 @@ export function createSessionControllerSource({
   const lifecycle = new Set();
   let viewRevision = 0, enrichmentRevision = 0;
   let epoch = 0, catalogRevision = 0, coreGeneration = 0, disposed = false, listFlight = null, repairFlight = null, initialized = false;
+  let activeCatalogFlight = null;
   let catalogTail = Promise.resolve(), coreActive = 0;
+  // Per-caller list timing, bounded and identity-free: the split between waiting for a
+  // shared catalog flight and executing it is what turns "the phone timed out" into an
+  // attributable fact instead of a guess between queueing and scan cost.
+  const recentCalls = [];
+  function rememberListCall({ arrivedAt, fresh, flight, rows, ok, code = null }) {
+    const startedAt = flight && Number.isFinite(flight.startedAt) ? flight.startedAt : null;
+    recentCalls.push({ at: now(), fresh: fresh === true, ok: ok === true, rows: rows ?? null, code,
+      elapsedMs: Math.max(0, now() - arrivedAt),
+      queueMs: startedAt === null ? null : Math.max(0, startedAt - arrivedAt),
+      scanMs: startedAt === null ? null : Math.max(0, now() - startedAt) });
+    if (recentCalls.length > 16) recentCalls.shift();
+  }
   const coreQueue = [];
   function coreSlot() {
     return new Promise((resolve, reject) => {
@@ -317,11 +335,11 @@ export function createSessionControllerSource({
   async function readCatalog(fresh) {
     // A fresh caller may share a queued read that has not STARTED yet, never an
     // older started read. Serialize catalog work to bound cold concurrent scans.
-    if (listFlight && (!fresh || !listFlight.started)) return listFlight.promise;
+    if (listFlight && (!fresh || !listFlight.started)) { activeCatalogFlight = listFlight; return listFlight.promise; }
     const predecessor = catalogTail;
-    const flight = { started: false, promise: null };
+    const flight = { started: false, startedAt: null, promise: null };
     flight.promise = predecessor.then(async () => {
-      flight.started = true;
+      flight.started = true; flight.startedAt = now();
       for (let attempt = 0; attempt < 8; attempt++) {
         requireOpen(); const stamp = catalogRevision;
         try { return await baseline(); }
@@ -332,7 +350,7 @@ export function createSessionControllerSource({
       throw failure('Session catalog is busy; synchronize again');
     });
     catalogTail = flight.promise.then(() => undefined, () => undefined);
-    listFlight = flight;
+    listFlight = flight; activeCatalogFlight = flight;
     try { return await flight.promise; } finally { if (listFlight === flight) listFlight = null; }
   }
   async function bounded(work, remaining = listTimeoutMs) {
@@ -400,22 +418,34 @@ export function createSessionControllerSource({
   return {
     listView: true,
     listVersion: () => `${coreGeneration}:${catalogRevision}:${viewRevision}`,
-    async listSessions(query = {}, deadline = Date.now() + listTimeoutMs, attempt = 0) {
+    async listSessions(query = {}, deadline = Date.now() + listBudgetMs, attempt = 0) {
       requireOpen();
-      if (attempt >= 8 || Date.now() >= deadline) throw failure('Session list is rebuilding; retry synchronization');
-      const cut = await bounded(readCatalog(query.fresh === true), deadline - Date.now());
+      if (attempt >= 8 || Date.now() >= deadline) {
+        rememberListCall({ arrivedAt: now(), fresh: query.fresh, flight: null, rows: null, ok: false, code: 'NOT_AVAILABLE' });
+        throw failure('Session list is rebuilding; retry synchronization');
+      }
+      const arrivedAt = now();
+      const pending = readCatalog(query.fresh === true);
+      const flight = activeCatalogFlight;
+      let cut;
+      try { cut = await bounded(pending, deadline - Date.now()); }
+      catch (error) {
+        rememberListCall({ arrivedAt, fresh: query.fresh, flight, rows: null, ok: false, code: error?.code ?? null });
+        throw error;
+      }
       requireOpen();
       if (catalogRevision !== cut.catalogRevision || coreGeneration !== cut.coreGeneration) return this.listSessions(query, deadline, attempt + 1);
       let result = cut.rows.filter(rowVisible).map(row => ({ ...row, ...evidence.get(row.id) }));
       if (typeof query.projectRows === 'function') result = query.projectRows(result);
       result = selectSessionRows(result, query);
       if (query.evidence !== false) queueEvidence(result.map(row => row.id));
+      rememberListCall({ arrivedAt, fresh: query.fresh, flight, rows: result.length, ok: true });
       return clone(result);
     },
     async getSession(id) {
       requireOpen();
       if (typeof id !== 'string' || !id) return undefined;
-      const deadline = Date.now() + listTimeoutMs;
+      const deadline = Date.now() + listBudgetMs;
       for (let attempt = 0; attempt < 8; attempt++) {
         if (Date.now() >= deadline) throw failure('Session core is rebuilding; retry synchronization');
         const stamp = version(id);
@@ -467,7 +497,8 @@ export function createSessionControllerSource({
         updatedAt: Number.isFinite(item.updatedAt) ? new Date(item.updatedAt).toISOString() : null }));
     },
     listDiagnostics() { return { ...stats, rows: rows.size, rawRevision: epoch, catalogRevision, coreGeneration, viewRevision, enrichmentRevision, migrationRequired: migrationRequired.size, coreActive, corePending: coreQueue.length,
-      evidence: evidence.size, evidencePending: evidenceQueue.size + evidenceWorkers }; },
+      evidence: evidence.size, evidencePending: evidenceQueue.size + evidenceWorkers,
+      budgetMs: listBudgetMs, readTimeoutMs: listTimeoutMs, recentCalls: [...recentCalls] }; },
     cachedTitleCount() { return [...rows.values()].filter(row => typeof row.title === 'string').length; },
     async titlesSettled() { if (repairFlight) await repairFlight; },
     async evidenceSettled() { while (evidenceFlights.size) await Promise.all([...evidenceFlights.values()]); },

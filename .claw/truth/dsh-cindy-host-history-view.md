@@ -69,6 +69,13 @@ Refusal and fallback semantics (fail closed, deliberately):
 
 Live reasoning overlay and paging behavior:
 
+### Native real-time synchronization
+
+- The Host consumes DSH's native assistant-stream lifecycle through `src/native-assistant-source.js`, using the official `sessionController.follow({ activate: false, assistantStream: true })` opening snapshot and dense revision/index frames. Late subscribers receive the current baseline; gaps trigger bounded repair, and attempt/terminal commits are joined by exact event type and sequence. Live rows remain disposable presentation state; DSH's durable log remains authoritative.
+- `src/host.js` sends live updates immediately for the first piece, then in 50 ms batches; it uses `maker:event` for text deltas/full-prefix repair and negotiated `maker:history-work-patch` for safe single running-work changes. Structural changes or unsafe/mismatched bases fall back to history refresh; expanded details refresh separately. Device, authorization, source-generation, socket, topic and accepted-delivery base checks fence stale or unauthorized patches.
+- Before retiring a temporary text row, the Host sends a complete nonfinal prefix as a consumption barrier before deletion, preventing the mobile 32 ms delta batch from resurrecting stale text. This is covered by source-contract tests, not handset acceptance.
+- History projection reuses only sealed prefixes with source-owned identity/version/stamps; legacy unstamped rows are conservatively recomputed. A read-only suffix view and bounded per-session caches avoid repeated full-prefix copies/hashes in the measured warm path. See [native sync implementation and verification](<../../doc/native-sync-verification.md>) for code anchors, budgets, test scope and deployment boundary.
+
 ### Current Host correction (2026-11-06)
 
 - History pages/details now share an explicit source-order snapshot (`src/history-snapshot.js`, `src/host-history-view.js`); raw transcript ordering/wire contract remains separate. Validated durable reads still use their flush/contiguous-prefix evidence rather than being bypassed by fallback cache. Pagination resolves `before`/`first`/`last`/`after` against that same snapshot; an unknown cursor fails explicitly instead of masquerading as the oldest page.
@@ -79,6 +86,30 @@ Live reasoning overlay and paging behavior:
 
 <!-- state: history -->
 ## Evolution history
+
+<!-- dated: 2026-11-16 -->
+### Local 0.1.44 event-sync correction and handset boundary
+
+A later local Host candidate added the missing `workLines` projection path for active history pages. The channel forwards the explicit opt-in to the history owner (`src/cindy-channels.js`), and `src/host-history-view.js` emits bounded running lines rather than requiring the older automatic preview/detail read path. The source regression `test/live-work-lines-compat.test.js` compares the legacy and opted-in shapes. This is a compatibility correction; it does not identify the Android component that caused the reported React update-depth exception.
+
+The Host also folds DSH control `projection.changes[]` frames (while retaining the legacy single-key shape) in `src/session-control-projections.js`; `src/host-input-queue.js` applies inbox/job values from baseline and projection frames. `src/dsh-plugin.js` independently invalidates watched history on durable session events and refreshes the authoritative input projection on `agent/inbox/spliced`. These event-driven paths and the Host regressions (`test/host-native-sync.test.js`, `test/host-native-control-sync.test.js`) support updates without depending on a later assistant text reply. They do not establish handset end-to-end latency or guarantee that every phone rendering issue is fixed.
+
+The completed local-candidate record reports 1,244 regression checks passing, 0 failing and 8 conditionally skipped, and the user's post-restart status read identified `0.1.44-local.2` as the running Host. The user explicitly retained final phone stability and synchronization-speed acceptance for their own verification. Treat these as candidate/runtime and handoff evidence, not a released-version claim, a measured phone SLA, proof of the crash's root cause, or proof that it is permanently fixed. Do not rerun the implementation suite merely to update this record.
+
+<!-- dated: 2026-11-15 -->
+### Real-time synchronization comparison
+
+A read-only comparison of installed DSH 0.2.2-rc.3, Host 0.1.43 and the available Cindy source found an event-contract gap: the Host reasoning publisher and stream reducer enter/consume public interim reasoning on `assistant/chunk` (`src/reasoning-publisher.js`, `src/reasoning-stream.js`), while the inspected DSH stream used the newer `agent/assistant-stream` event family. An in-memory input check in that investigation produced one reasoning row for the legacy event and none for the newer event. The five inspected publisher/host/history/authorization files matched the installed Host package hashes, so the finding was not limited to an uninstalled development copy. This is a dated compatibility finding, not a claim about later versions.
+
+The same comparison found the Host primarily signals `maker:history-view-changed` after a one-second coalescing window (`src/host.js`) and the client then invalidates/re-reads after its own 500 ms debounce, while the inspected Cindy source offered a coalesced `maker:history-work-patch`/`workLines` path. Host interim reasoning publication also has its own one-second coalescing window (`src/reasoning-publisher.js`). `page()` groups the cached source prefix before selecting the newest page (`src/host-history-view.js`); the reader has already produced the full transcript, so paging does not bound that underlying read/grouping work. These source intervals establish possible added waits and work, not end-to-end handset latency.
+
+At the time of this comparison, adapting the native stream lifecycle, negotiated local work patches with safe fallback, and tail projection caching were recommendations rather than implemented behavior. The later Host implementation is recorded in the current behavior section above and in [native sync implementation and verification](<../../doc/native-sync-verification.md>). No phone-side latency, network RTT/loss, or handset-version measurement was available then or in the implementation verification; no end-to-end speedup is established. Validate separately Host send, device receive/apply/render timestamps, bytes transferred, and reconnect/retry/terminal correctness before claiming improvement.
+
+### Android fixed-session render failure
+
+A separate read-only investigation used the user's supplied phone log and the official Android Cindy 0.1.39 build 52 APK. The three retained JavaScript frames in both `render / Error` events mapped to React's `enqueueConcurrentHookUpdate`, `dispatchSetStateInternal`, and `dispatchSetState`; the first frame matched the nested-update guard that throws `Maximum update depth exceeded`. This establishes the error class as React nested-update feedback exceeding its limit, not a todo field/parser failure. Evidence and bytecode-mapping limits are recorded in [the crash-class investigation](<../../artifacts/page-error-latest-20261115-2010/verified-crash-class.md>), including the exact APK/bundle identity and frame mapping.
+
+The business component or caller that initiated the repeated updates remains unknown: the phone logger retains only three frames, and no real-device A/B or fix verification was performed. Protocol/controller acceptance is not React Native lifecycle verification. The incident's suspicion about historical/local updates is a hypothesis, not a confirmed cause; a reversible, single-session raw-message-versus-structured-history comparison was proposed but not performed. Emergency-launch status and current-source changes not installed in the tested runtime do not establish causality.
 
 <!-- dated: 2026-11-06 -->
 ### Projection-order, cursor-continuity and interim-push correction

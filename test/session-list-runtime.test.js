@@ -124,6 +124,31 @@ test('a committed rename updates the list with no later list poll', async t => {
   assert.equal(patch.title, 'renamed'); assert.equal(patch.lastActivityAt, patch.updatedAt);
   assert.equal(patch.updatedAt, new Date(100).toISOString()); assert.equal(f.calls(), reads);
 });
+test('a late fresh list invoke rides the queued next scan inside the aligned budget', async t => {
+  const rows = [native('a'), native('b')]; let slow = false, reads = 0;
+  const f = await setup(t, rows, { listReadTimeoutMs: 900, sourceOptions: {
+    sessionController: { async list() { reads++; if (slow) await new Promise(resolve => setTimeout(resolve, 150)); return { items: structuredClone(rows) }; } },
+    readSessionSummary: async id => structuredClone(rows.find(row => row.sessionId === id)),
+  } });
+  await f.source.listSessions({ limit: 20, evidence: false });
+  slow = true;
+  const first = f.runtime.invokeForTest('local-db:sessions:list', [20, 'active', {}]);
+  await tick();
+  const second = f.runtime.invokeForTest('local-db:sessions:list', [20, 'active', { fresh: true }]);
+  const [r1, r2] = await Promise.all([first, second]);
+  assert.equal(r1.ok, true); assert.equal(r1.reply.payload.ok, true);
+  assert.equal(r2.ok, true, 'the late fresh invoke must not be refused while its queued scan fits the budget');
+  assert.equal(r2.reply.payload.ok, true);
+  assert.equal(r2.reply.payload.result.length, 2);
+  const calls = f.source.listDiagnostics().recentCalls;
+  const late = calls.at(-1), earlier = calls.at(-2);
+  assert.equal(late.fresh, true, 'the last recorded call is the fresh invoke');
+  assert.ok(late.queueMs >= 50, `queueMs records the wait behind the in-flight scan (${late.queueMs})`);
+  assert.ok(late.scanMs >= 50 && late.elapsedMs >= late.queueMs + late.scanMs - 5);
+  assert.equal(earlier.fresh, false);
+  assert.ok(earlier.scanMs >= 100, 'the earlier invoke rode its own in-flight slow scan');
+  assert.ok(reads >= 3, 'warm reads plus one scan per invoke round; the Host also refreshes its own baseline');
+});
 test('new discovery notifies only after the named core is readable; no synthetic creation ID', async t => {
   const f = await setup(t, [native('new', null)]); f.socket.sent.length = 0;
   f.data.set('new', native('new', 'ready')); f.event('new'); await f.source.titlesSettled();

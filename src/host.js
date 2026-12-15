@@ -2966,7 +2966,10 @@ export async function startHost(initialSource, settings = DEFAULT_HOST_SETTINGS,
       return reply;
     }
     const isListRead = channel === 'local-db:sessions:list' || channel === 'local-db:sessions:get';
-    const deadline = Date.now() + (options.listReadTimeoutMs ?? 5000);
+    // Cindy controllers wait 12s on a list invoke, so the Host must not refuse first.
+    // This budget covers queueing behind a shared catalog flight plus execution,
+    // leaving room for compression and relay delivery inside the controller deadline.
+    const deadline = Date.now() + (options.listReadTimeoutMs ?? 10_000);
     try {
       for (let retry = 0; retry < 8; retry++) {
         if (isListRead && Date.now() >= deadline) throw refusalError('NOT_AVAILABLE', 'Session list read budget expired');

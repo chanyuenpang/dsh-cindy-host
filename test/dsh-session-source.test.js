@@ -169,3 +169,59 @@ test('selection is deterministic and never drops pinned outside the bounded wind
   const rows = ['a', 'b', 'c'].map(id => ({ id, updatedAt: 'same', ...(id === 'a' ? { pinnedAt: 'pin' } : {}) }));
   assert.deepEqual(selectSessionRows(rows, { limit: 1, includePinned: true }).map(row => row.id), ['c', 'a']);
 });
+
+test('the caller-visible list budget stays under the controller 12s deadline', async t => {
+  const { source } = setup(); t.after(() => source.dispose());
+  const { budgetMs, readTimeoutMs } = source.listDiagnostics();
+  assert.equal(budgetMs, 10_000);
+  assert.ok(budgetMs < 12_000, 'the Host must not refuse before the controller stops waiting');
+  assert.equal(readTimeoutMs, 5_000, 'a single native read still aborts fast and retries inside the budget');
+});
+
+test('a late fresh caller waits for the queued next scan inside the caller budget and is attributable', async t => {
+  const hold = gate(); let reads = 0; const state = [item('a')];
+  const { source } = setup([], {
+    listBudgetMs: 2_000,
+    sessionController: { async list() { reads++; const snapshot = structuredClone(state); if (reads === 1) await hold.promise; return { items: snapshot }; } },
+    readSessionSummary: async id => structuredClone(state.find(row => row.sessionId === id)),
+  });
+  t.after(() => source.dispose());
+  const first = source.listSessions({ fresh: true, evidence: false });
+  await tick();
+  state.push(item('b', 200));
+  const late = source.listSessions({ fresh: true, evidence: false });
+  await new Promise(resolve => setTimeout(resolve, 25));
+  hold.release();
+  const [firstRows, lateRows] = await Promise.all([first, late]);
+  assert.equal(reads, 2, 'the late fresh round scans exactly once after the in-flight one');
+  assert.equal(firstRows.length, 1, 'the earlier caller keeps its own pre-arrival cut');
+  assert.equal(lateRows.length, 2, 'the late fresh caller observes rows added after its arrival');
+  const calls = source.listDiagnostics().recentCalls;
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map(call => [call.fresh, call.ok, call.rows]), [[true, true, 1], [true, true, 2]]);
+  assert.ok(calls[0].scanMs >= 10, 'the in-flight scan duration is attributable');
+  assert.ok(calls[1].queueMs >= 10, `queueMs records the wait behind the in-flight scan (${calls[1].queueMs})`);
+  assert.ok(calls[1].scanMs >= 0 && calls[1].elapsedMs >= calls[1].queueMs);
+  assert.equal(Object.hasOwn(calls[1], 'sessionId'), false, 'timing diagnostics carry no session identity');
+});
+
+test('an exhausted caller budget refuses instead of waiting unbounded and records the refusal', async t => {
+  const hold = gate(); let reads = 0;
+  const { source } = setup([], {
+    listBudgetMs: 120,
+    sessionController: { async list() { reads++; if (reads === 1) await hold.promise; return { items: [] }; } },
+  });
+  t.after(() => source.dispose());
+  const first = source.listSessions({ fresh: true, evidence: false }, Date.now() + 5_000);
+  await tick();
+  const late = source.listSessions({ fresh: true, evidence: false });
+  await assert.rejects(late, error => /rebuilding/.test(error.message) && error.code === 'NOT_AVAILABLE');
+  hold.release();
+  await first;
+  const failed = source.listDiagnostics().recentCalls.find(call => call.ok === false);
+  assert.ok(failed, 'the refused caller is kept for attribution');
+  assert.equal(failed.code, 'NOT_AVAILABLE');
+  assert.ok(failed.elapsedMs >= 100, 'the budget bounded the wait');
+  assert.equal(failed.queueMs, null, 'its queued scan never started inside the budget');
+  assert.equal(reads >= 1, true);
+});

@@ -13,6 +13,12 @@
 - Label the settings-card host line as **Cindy handshake identity** and show the **plugin release** separately (`· Cindy 握手身份 0.1.82 · 插件版本 0.1.49`), removing the "an installed Cindy desktop" misread that misdirected remote-desktop troubleshooting. Tests, README, device-management doc and the DeviceLink protocol truth doc updated. — by **@Luckyre** in [#3](https://github.com/chanyuenpang/dsh-cindy-host/pull/3); merge resolved the README conflict with 0.1.52, full suite 1393 pass / 0 fail.
 
 
+## 0.1.55 — 2026-12-15
+
+- Add the exact DSH `0.3.0-rc.2` Agent/Session/Settings peers. The `0.3.0-rc.2` Agent, Session and Settings SDK packages differ from `0.3.0-rc.1` only in package metadata and README files; the `dsh-app-boot` changes concern the Computer use bundle migration rather than the surfaces this plugin uses. Updated the explicit allowlist, compatibility tests and isolated smoke matrix; no production-code change for the compatibility addition. DSH `0.3.0-rc.2` requires Node.js `^24.22.3 || >=26.13.1` and resolves Schemastery `3.20.0` (already allowed).
+- Includes the session-list caller-budget alignment already present in the working tree: a whole list call, including queueing behind a shared catalog scan, has a ten-second budget under Cindy controllers' twelve-second deadline while one native read still aborts after five seconds. See README's upgrade boundary; verified by the session-source and session-list runtime regressions.
+- Cindy handshake identity `0.1.82` and DeviceLink protocol 1 unchanged.
+
 ## 0.1.54 — 2026-12-13
 
 - Add the exact DSH `0.3.0-rc.1` Agent/Session/Settings peers. Verified that all four `0.3.0-rc.1` SDK packages (`dsh-session`, `dsh-agent`, `dsh-settings`, `dsh-app-boot`) are byte-identical to the `0.3.0-alpha.1` releases that passed the full 0.1.52 verification matrix, differing only in their manifests (version fields and cordis `~4.2.0` final). Isolated compat smoke passes 7/7 against a real `0.3.0-rc.1` runtime. The plugin Schemastery peer now also admits `3.20.0` final (the version the `0.3.0-rc.1` runtime actually resolves).

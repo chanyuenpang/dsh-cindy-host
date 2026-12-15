@@ -3,10 +3,12 @@
 <!-- state: current -->
 ## Current behavior
 
-`dsh-cindy-host` (npm package and DSH bundle name `dsh-cindy-host`, current published release `0.1.31`) is the production DSH
+`dsh-cindy-host` (npm package and DSH bundle name `dsh-cindy-host`, current published release `0.1.54`) is the DSH
 plugin bundle that mounts the 「Cindy 手机连接」 page in Settings and lets Cindy desktop and mobile clients reach this Host. The Host is the only truth
 for connection state: the card writes settings and renders whatever the Host's
 `status` answer contains.
+
+The public 0.1.54 artifact is the current published release; its identity, exact source revision and isolated install/Web activation verification are recorded in [0.1.54 release notes](../../doc/releases/0.1.54.md). That release verification did not use or restart a production profile; package distribution is distinct from installation and live activation. Do not infer the installed version of a user's daily DSH from the published version.
 
 Composition and mounting:
 
@@ -120,7 +122,7 @@ Turn state and live ordering (the facts behind 「看不到进度」「插入跑
   steering (`current turn no longer accepts steering`) is retried once as `queue`, because
   the gap between our check and DSH's decision is a race and the user's words must not be
   what loses it. Every other failure still travels to the controller unchanged.
-- **Native turn diagnostics use a safe, shared display projection.** `src/turn-error.js` derives stable rows from native turn boundaries and retry events; live, cold/incremental history and durable-delivery folding share that projection. Non-model endings use explanatory system notices and the appropriate terminal/running state; model failures retain their authorized terminal `error` envelope. Cold durable display history may add native interrupted-turn closers only when both the native session and agent are absent; receipts and persisted evidence remain unchanged. Reconnect recovery observes authorization and current turn/generation guards, so stale diagnostics cannot stop a newer turn. DSH remains the sole owner of failure/retry facts; unknown provider details are not reflected. See [model and turn error contract](<../../doc/model-errors.md>) for diagnostic coverage, privacy and recovery limits.
+- **Native turn diagnostics use safe, shared display projections.** `src/turn-error.js` derives stable rows from native turn boundaries and imports the disposable retry reducer in `src/retry-presentation.js`; live, cold/incremental history and durable-delivery folding share the projections. Both retry event types produce no chat/history rows. Only finite normal `TRANSPORT` retries use Cindy's existing nonterminal reconnect progress event; `retry-started` does not claim recovery, while real progress or a turn boundary clears the displayed retry. Non-model endings use explanatory system notices and the appropriate terminal/running state; model failures retain their authorized terminal `error` envelope. Cold durable display history may add native interrupted-turn closers only when both the native session and agent are absent; receipts and persisted evidence remain unchanged. Reconnect recovery observes authorization and current turn/generation guards, so stale diagnostics cannot stop a newer turn. DSH remains the sole owner of failure/retry facts; unknown provider details are not reflected. See [model and turn error contract](<../../doc/model-errors.md>) for exact protocol, diagnostic coverage, privacy and recovery limits.
 - **Native interruption handling is Host-only and presentation-scoped.** `src/diagnostic-presentation.js` projects proven native `interrupted` turn identities into the Cindy detail-banner/homepage markers and stores acknowledged/dismissed presentation preferences in owner-scoped revisioned settings; those actions do not alter DSH failure or completion facts. `src/continuation-protocol.js` and the reliable input ledger treat Continue as a new user enqueue guarded by the captured native tail and verified plan-off state, never as automatic model/tool replay. Current mobile wire limits (session-only acknowledgement identity, swallowed local ignore failures, and no cross-writer atomic tail compare-and-enqueue) remain explicit; see [model and turn error contract](<../../doc/model-errors.md>). This work is source/contract verified, not a claim of deployment, restart, or device acceptance.
 
 Failure containment and observability:
@@ -139,9 +141,9 @@ Failure containment and observability:
   `TimeoutError`s are unattributable without it, and "which read is missing its budget" is the
   only question that field has to answer.
 
-## Distribution
+## Distribution history (0.1.31 release snapshot)
 
-- **0.1.31 is the current published registry version** of production package `dsh-cindy-host`
+- **0.1.31 was the published registry version at this snapshot** of production package `dsh-cindy-host`
   (tag `v0.1.31` → commit `828d287`, release commit on top of the origin/main merge `4e8c867`;
   the docs follow-up `2d335c8` and everything after it stay outside the published `files`
   whitelist, so the tag was not moved). npm `latest` SHA-1 is
@@ -153,7 +155,7 @@ Failure containment and observability:
   `unclassified: 0`. Post-merge acceptance was 72/80, with the **same 8 failures before and
   after** the merge (both runs on the expired sandbox Cindy login plus stale expectations) —
   zero regression, and not a clean pass.
-- **0.1.31 is installed in the production `desktop` profile but not yet activated.** The
+- **At this 0.1.31 snapshot, that release was installed in the production `desktop` profile but not yet activated.** The
   profile dependency moved from `file:G:/Projects/DSH-cindy-host/dsh-cindy-host-0.1.30.tgz` to
   registry `0.1.31` (lock integrity equals npm `latest` above). Installing does **not** reload
   a running process: the instance on port 21398 kept reporting `pluginVersion: 0.1.30`,
@@ -215,6 +217,11 @@ Failure containment and observability:
 
 <!-- state: history -->
 ## Evolution history
+
+<!-- dated: 2026-12-14 -->
+### Public 0.1.54 release supersedes 0.1.45
+
+The published package advanced to 0.1.54. Exact artifact identity and isolated post-publication verification are owned by [0.1.54 release notes](../../doc/releases/0.1.54.md). Publication does not establish installation or live activation in a user's production profile.
 
 <!-- dated: 2026-10-14 -->
 ### 0.1.23 published; profile activation remains unverified
