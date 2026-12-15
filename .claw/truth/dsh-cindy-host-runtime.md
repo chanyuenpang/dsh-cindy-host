@@ -3,12 +3,12 @@
 <!-- state: current -->
 ## Current behavior
 
-`dsh-cindy-host` (npm package and DSH bundle name `dsh-cindy-host`, current published release `0.1.54`) is the DSH
+`dsh-cindy-host` (npm package and DSH bundle name `dsh-cindy-host`, current published release `0.1.55`) is the DSH
 plugin bundle that mounts the 「Cindy 手机连接」 page in Settings and lets Cindy desktop and mobile clients reach this Host. The Host is the only truth
 for connection state: the card writes settings and renders whatever the Host's
 `status` answer contains.
 
-The public 0.1.54 artifact is the current published release; its identity, exact source revision and isolated install/Web activation verification are recorded in [0.1.54 release notes](../../doc/releases/0.1.54.md). That release verification did not use or restart a production profile; package distribution is distinct from installation and live activation. Do not infer the installed version of a user's daily DSH from the published version.
+The public 0.1.55 artifact is the current published release; its identity, exact source revision and isolated install/Web activation verification are recorded in [0.1.55 release notes](../../doc/releases/0.1.55.md). That release verification did not use or restart a production profile; package distribution is distinct from installation and live activation. Do not infer the installed version of a user's daily DSH from the published version.
 
 Composition and mounting:
 
@@ -217,6 +217,11 @@ Failure containment and observability:
 
 <!-- state: history -->
 ## Evolution history
+
+<!-- dated: 2026-12-15 -->
+### Public 0.1.55 release supersedes 0.1.54
+
+The published package advanced to 0.1.55. Exact artifact identity and isolated post-publication verification are owned by [0.1.55 release notes](../../doc/releases/0.1.55.md). Publication does not establish installation or live activation in a user's production profile.
 
 <!-- dated: 2026-12-14 -->
 ### Public 0.1.54 release supersedes 0.1.45
