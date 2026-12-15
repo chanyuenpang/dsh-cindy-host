@@ -29,6 +29,13 @@ Changing the trust relationship still requires the npm account's 2FA; the old in
 The release gate never uses a production DSH profile, relay account, or device. The workflow and gate
 were added after the public 0.1.55 release; they will publish future tagged releases.
 
+On 2026-12-15 a manual `workflow_dispatch` verification run on `main` passed `npm ci`, the full
+`npm test`, and `tools/verify-dsh-release.mjs` on `windows-latest`; its publish step was skipped by
+design. That validation required three CI portability fixes: deterministic `navigator.language` in
+`test/client-card.test.js`, `pnpm@10.33.2` on the runner for DSH's native plugin install, and canonical
+project-path comparison in the gate. The first tag-triggered OIDC publish has not been exercised as of
+this record; it will run on the next `v*` tag release.
+
 ## Verification rules
 
 - A tag that does not match `v<package.json version>` must fail before publishing.
