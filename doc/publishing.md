@@ -239,7 +239,7 @@ registry 发布不再依赖本机 npm 登录或逐次 2FA。`.github/workflows/p
 不发布，显式 `publish=true` 才尝试发布）：
 
 1. 校验 tag 等于 `v<package.json version>`；
-2. `npm install -g npm@latest`、`npm ci`、`npm test`；
+2. `npm install -g npm@latest pnpm@10.33.2`、`npm ci`、`npm test`；
 3. `node tools/verify-dsh-release.mjs`：打包当前树，把 `package.json` 中最新的 DSH peer 装进临时项目，
    跑 `tools/dsh-compat-smoke.mjs`，再把 tarball 装进全新的隔离 DSH home/profile，做 compose、回环 Web
    激活和 status/provider/project 检查；进程由该门禁创建并停止；

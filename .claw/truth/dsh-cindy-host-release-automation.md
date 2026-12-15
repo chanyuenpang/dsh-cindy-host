@@ -18,6 +18,8 @@ and publishes only with an explicit `publish=true` input.
 source checkout; it remains a local pre-tag release gate. The CI gate covers the test suite and the
 isolated DSH compatibility verification.
 
+The runner installs `pnpm@10.33.2` because DSH's native `plugin add` step uses pnpm.
+
 The npm trust relationship was created on 2026-12-15: provider GitHub, repository
 `chanyuenpang/dsh-cindy-host`, workflow `publish.yml`, permissions `publish, stage publish`, trust id
 `9b57c4ee-ebc0-4499-9c76-dedddcbb8100`. No npm publish token or bypass-2FA token is stored locally.

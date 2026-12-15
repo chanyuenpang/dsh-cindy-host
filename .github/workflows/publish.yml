@@ -35,7 +35,7 @@ jobs:
           $expected = "v$($pkg.version)"
           if ($env:GITHUB_REF_NAME -ne $expected) { throw "Tag $($env:GITHUB_REF_NAME) does not match package version $($pkg.version)" }
 
-      - run: npm install -g npm@latest
+      - run: npm install -g npm@latest pnpm@10.33.2
       - run: npm ci
       - run: npm test
       - run: node tools/verify-dsh-release.mjs

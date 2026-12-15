@@ -72,7 +72,8 @@ function run(label, command, args, options = {}) {
   const file = join(logs, `${label}.log`);
   writeFileSync(file, `${result.stdout ?? ''}\n${result.stderr ?? ''}`);
   if (result.error) throw new Error(`${label} could not start: ${result.error.message}`);
-  assert.equal(result.status, 0, `${label} failed with exit ${result.status}; see ${file}`);
+  const tail = `${result.stderr ?? ''}\n${result.stdout ?? ''}`.trim().split(/\r?\n/).slice(-12).join('\n');
+  assert.equal(result.status, 0, `${label} failed with exit ${result.status}; see ${file}${tail ? `\n${tail}` : ''}`);
   return result;
 }
 
