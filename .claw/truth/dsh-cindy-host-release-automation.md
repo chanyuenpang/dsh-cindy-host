@@ -11,7 +11,8 @@ declared in `package.json` into a throwaway npm project, runs `tools/dsh-compat-
 installs the packed tarball into a fresh isolated DSH home/profile, composes it, and verifies loopback
 Web activation, plugin status, provider and project reads. It owns and stops its own Web process.
 Publication uses npm OIDC trusted publishing (`id-token: write`, no `NODE_AUTH_TOKEN`, `--provenance`)
-and skips a version that already exists on npm.
+and skips a version that already exists on npm. Manual `workflow_dispatch` runs verification by default
+and publishes only with an explicit `publish=true` input.
 
 The npm trust relationship was created on 2026-12-15: provider GitHub, repository
 `chanyuenpang/dsh-cindy-host`, workflow `publish.yml`, permissions `publish, stage publish`, trust id

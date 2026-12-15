@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the current package version if it is not already on npm"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -22,6 +28,7 @@ jobs:
           cache: npm
 
       - name: Check tag matches package version
+        if: github.event_name == 'push'
         shell: pwsh
         run: |
           $pkg = Get-Content package.json -Raw | ConvertFrom-Json
@@ -35,6 +42,7 @@ jobs:
       - run: node tools/verify-dsh-release.mjs
 
       - name: Publish unless already on npm
+        if: github.event_name == 'push' || inputs.publish == true
         shell: pwsh
         run: |
           $pkg = Get-Content package.json -Raw | ConvertFrom-Json

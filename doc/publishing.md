@@ -235,7 +235,8 @@ entry 当作致命错误（整个 profile 起不来）。`0.1.1` 就是 compose 
 ### 5.7 自动发布（GitHub Actions 可信发布）
 
 registry 发布不再依赖本机 npm 登录或逐次 2FA。`.github/workflows/publish.yml` 在 `v*` tag 推送时
-（也支持手动 dispatch）在 GitHub 的 `windows-latest` 上运行 Node `24.22.3`：
+在 GitHub 的 `windows-latest` 上运行 Node `24.22.3`（也支持手动 dispatch；手动 dispatch 默认只验证
+不发布，显式 `publish=true` 才尝试发布）：
 
 1. 校验 tag 等于 `v<package.json version>`；
 2. `npm install -g npm@latest`、`npm ci`、`npm test`、`npm run audit:channels`；
