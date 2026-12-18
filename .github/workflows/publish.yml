@@ -57,9 +57,12 @@ jobs:
             $asset = Join-Path $env:RUNNER_TEMP $filename
             $response = Invoke-WebRequest $url -OutFile $asset -SkipHttpErrorCheck -PassThru
             if ($response.StatusCode -eq 200) {
-              $expected = (node $cli pack --ignore-scripts --dry-run --json | ConvertFrom-Json)[0].integrity
-              $actual = 'sha512-' + [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $asset -Algorithm SHA512).Hash))
-              if ($actual -ne $expected) { throw 'GitHub release asset differs from this checkout' }
+              $packDir = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'release-check')
+              node $cli pack --ignore-scripts --silent --pack-destination $packDir.FullName
+              if ($LASTEXITCODE) { throw 'npm pack failed' }
+              $expected = (Get-FileHash (Join-Path $packDir.FullName $filename) -Algorithm SHA256).Hash
+              $actual = (Get-FileHash $asset -Algorithm SHA256).Hash
+              if ($actual -ne $expected) { throw "GitHub asset SHA256 $actual differs from checkout $expected" }
               Write-Host "GitHub release asset verified: $actual"
             } elseif ($response.StatusCode -ne 404) { throw "Release download HTTP $($response.StatusCode)" }
           }
