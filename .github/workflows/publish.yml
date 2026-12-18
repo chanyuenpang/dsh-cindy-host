@@ -35,19 +35,54 @@ jobs:
           $expected = "v$($pkg.version)"
           if ($env:GITHUB_REF_NAME -ne $expected) { throw "Tag $($env:GITHUB_REF_NAME) does not match package version $($pkg.version)" }
 
-      - run: npm install -g npm@latest pnpm@10.33.2
+      - run: npm install -g npm@12.2.3 pnpm@10.33.2
+
+      - name: Verify npm trusted publishing before the native gate
+        if: github.event_name == 'push' || inputs.publish == true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $metadata = Invoke-RestMethod https://registry.npmjs.org/dsh-cindy-host
+          if ($metadata.versions.($pkg.version)) {
+            Write-Host "dsh-cindy-host@$($pkg.version) is already published; skipping publish."
+            exit 0
+          }
+          $cli = Join-Path (npm root -g) 'npm/bin/npm-cli.js'
+          node $cli --version
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $tag = "v$($pkg.version)"
+            $filename = "$($pkg.name)-$($pkg.version).tgz"
+            $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$filename"
+            $asset = Join-Path $env:RUNNER_TEMP $filename
+            $response = Invoke-WebRequest $url -OutFile $asset -SkipHttpErrorCheck -PassThru
+            if ($response.StatusCode -eq 200) {
+              $expected = (node $cli pack --ignore-scripts --dry-run --json | ConvertFrom-Json)[0].integrity
+              $actual = 'sha512-' + [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $asset -Algorithm SHA512).Hash))
+              if ($actual -ne $expected) { throw 'GitHub release asset differs from this checkout' }
+              Write-Host "GitHub release asset verified: $actual"
+            } elseif ($response.StatusCode -ne 404) { throw "Release download HTTP $($response.StatusCode)" }
+          }
+          if (!$env:ACTIONS_ID_TOKEN_REQUEST_URL -or !$env:ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
+            throw 'GitHub OIDC unavailable: check id-token permission'
+          }
+          # npm dry-run does a real OIDC exchange, but exits 0 even on ENEEDAUTH.
+          # Report only the exchange status, never raw request URLs or response bodies.
+          $log = node $cli publish --dry-run --ignore-scripts --access public --loglevel=verbose 2>&1 | Out-String
+          if ($LASTEXITCODE) { throw 'npm publish preflight failed' }
+          if ($log -notmatch 'oidc Successfully retrieved and set token') {
+            $code = [regex]::Match($log, 'POST (\d{3}) https://registry\.npmjs\.org/-/npm/v1/oidc/token/exchange/').Groups[1].Value
+            if ($code) { throw "npm denied OIDC exchange (HTTP $code). Check trusted publisher repository, workflow and environment." }
+            throw 'npm did not confirm OIDC exchange; check the CLI version and GitHub identity service'
+          }
+          Write-Host 'npm OIDC exchange succeeded'
+          "PUBLISH_NPM_CLI=$cli" >> $env:GITHUB_ENV
+
       - run: npm ci
       - run: npm test
       - run: node tools/verify-dsh-release.mjs
 
       - name: Publish unless already on npm
-        if: github.event_name == 'push' || inputs.publish == true
+        if: (github.event_name == 'push' || inputs.publish == true) && env.PUBLISH_NPM_CLI != ''
         shell: pwsh
-        run: |
-          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
-          $existing = npm view "dsh-cindy-host@$($pkg.version)" version 2>$null
-          if ($LASTEXITCODE -eq 0 -and $existing) {
-            Write-Host "dsh-cindy-host@$($pkg.version) is already published; skipping npm publish."
-            exit 0
-          }
-          npm publish --access public --provenance
+        run: node $env:PUBLISH_NPM_CLI publish --access public --provenance
