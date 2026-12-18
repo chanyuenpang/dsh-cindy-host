@@ -148,7 +148,17 @@ try {
   writeFileSync(seed, `export const inject = ['workspaceRegistry'];
 export async function apply(ctx) { await ctx.workspaceRegistry.create(${JSON.stringify(fixtureProject)}, 'Release gate empty project'); }
 `);
-  writeFileSync(overlay, `- insert:\n    - id: release-gate-seed-workspace\n      name: ${JSON.stringify(pathToFileURL(seed).href)}\n`);
+  writeFileSync(overlay, `- id: ui-cua
+  config:
+    enabled: false
+- id: dsh-cindy-host
+  config:
+    transportEnabled: false
+    remoteControlEnabled: false
+- insert:
+    - id: release-gate-seed-workspace
+      name: ${JSON.stringify(pathToFileURL(seed).href)}
+`);
   const webLog = join(logs, 'web.log');
   const fd = openSync(webLog, 'wx');
   child = spawn(process.execPath, [cli, '--profile', profile, '--patch', overlay, '--no-open', '--port', '0'], {

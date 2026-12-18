@@ -115,3 +115,20 @@ test('installed native cancellation preserves UserQuestionError rather than empt
   await rejected;
   assert.deepEqual(h.registry.list('s1'), []);
 });
+
+test('installed native blocking deadline dismisses both deliveries without an answer', { skip: !root, timeout: 10000 }, async t => {
+  const h = await setup(t);
+  if (typeof h.ctx.userQuestions.watchTimeout !== 'function') return t.skip('runtime predates blocking deadlines');
+  const web = await h.client();
+  const result = h.ctx.userQuestions.ask({ agent: h.agent, questions, timeoutMs: 500 });
+  const rejected = assert.rejects(result, { name: 'UserQuestionError', code: 'ASK_TIMED_OUT' });
+  const frame = (await web.iterator.next()).value;
+  assert.equal(frame.event, 'user-questions/request');
+  assert.equal(typeof frame.request.timeout?.id, 'string');
+  assert.equal(h.registry.list('s1').length, 1);
+  await rejected;
+  const cancellation = (await web.iterator.next()).value;
+  assert.equal(cancellation.type, 'cancel');
+  assert.equal(cancellation.eventId, frame.eventId);
+  assert.deepEqual(h.registry.list('s1'), []);
+});
