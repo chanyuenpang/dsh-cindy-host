@@ -2,6 +2,8 @@
 
 A Host-side adapter connecting current Cindy clients to DeepSeek Harness.
 
+Releases are published to npm through GitHub Actions trusted publishing; see [the publishing guide](<doc/publishing.md>) (§5.7–5.8) for the exact steps.
+
 ## Requirements and installation
 
 Version **0.1.57** fixes a plugin installed from outside the host's `node_modules` — for example `link:` to a source directory — that stayed "not running" on DSH `0.2.3-alpha.4` and later, including `0.3.0-rc.4`, while registry and tarball installs were unaffected. Such a plugin can resolve `@deepseek-ai/dsh-session` but not `@deepseek-ai/dsh-session-store`, which holds `foldSurface`. The plugin now loads the store package that the host installs beside the session package. If the plugin still fails to load, the reason is written to `<DSH_HOME>/logs/dsh-cindy-host/dsh-cindy-host-load-error.log`. See [0.1.57 scope and verification](<doc/releases/0.1.57.md>).

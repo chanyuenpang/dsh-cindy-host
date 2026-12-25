@@ -239,7 +239,7 @@ registry 发布不再依赖本机 npm 登录或逐次 2FA。`.github/workflows/p
 不发布，显式 `publish=true` 才尝试发布）：
 
 1. 校验 tag 等于 `v<package.json version>`；
-2. `npm install -g npm@latest pnpm@10.33.2`、`npm ci`、`npm test`；
+2. `npm install -g npm@12.2.3 pnpm@10.33.2`、`npm ci`、`npm test`；
 3. `node tools/verify-dsh-release.mjs`：打包当前树，把 `package.json` 中最新的 DSH peer 装进临时项目，
    跑 `tools/dsh-compat-smoke.mjs`，再把 tarball 装进全新的隔离 DSH home/profile，做 compose、回环 Web
    激活和 status/provider/project 检查；进程由该门禁创建并停止；
@@ -254,6 +254,38 @@ Trusted Publishing 设置为 GitHub，repository `chanyuenpang/dsh-cindy-host`�
 `publish.yml`，permissions 为 publish + stage publish，trust id 为
 `9b57c4ee-ebc0-4499-9c76-dedddcbb8100`。本机不保存发布 token。旧的网页 OTP/`npm publish` 流程
 仅作为 Actions 或可信发布不可用时的交互式兜底。
+
+### 5.8 发版步骤（2026-12-25 起的实际路径，自 0.1.57 起已走通）
+
+本仓库的正式发布只走 GitHub Actions 可信发布（OIDC）：不需要 npm token，也不要用本机 `npm publish`。
+
+**触发方式**（`.github/workflows/publish.yml`）：
+
+- 推送 `v<package.json version>` tag：正式发布。
+- 手动运行（workflow_dispatch）：默认只验证；显式选 `publish=true` 才发布，且要求 `v<版本>` 的 GitHub Release 已带同版本的 `dsh-cindy-host-<版本>.tgz` 附件，运行会先比对附件与检出目录打出的包的 SHA-256。
+
+**发布前 workflow 自己跑的门禁**：tag 与版本号一致 → npm OIDC 预检（交换失败即停）→ `npm ci` → `npm test` → `node tools/verify-dsh-release.mjs`（把最新 DSH peer 装进临时项目跑兼容冒烟，再把 tarball 装进全新的隔离 DSH home/profile，compose、回环 Web 激活、status 检查）→ `npm publish --provenance`。`npm run audit:channels` 需要本机 Cindy 源码，仍是打 tag 前在本机跑的门禁。
+
+**从代码已在 main 到 npm 上能看到新版本**：
+
+```bash
+# 1. 第 1 节门禁全绿、版本号已升、CHANGELOG 与 doc/releases/<版本>.md 已写，提交在 main
+# 2. 先建 GitHub Release 并上传与提交一致的 tarball（手动 publish=true 的路径要用它核对哈希）
+npm pack --ignore-scripts --pack-destination <某个空目录>
+gh release create v<版本> <空目录>/dsh-cindy-host-<版本>.tgz --verify-tag --title "<版本> — <主题>" --notes-file <说明文件>
+#    （tag 尚不存在时先 git tag v<版本>；tag 已存在则不要移动它）
+# 3. 触发：推 tag，或在 main 上手动运行并选择 publish=true
+git push origin v<版本>
+gh workflow run publish.yml --ref main -f publish=true
+# 4. 等运行结束并读日志，必须看到 "+ dsh-cindy-host@<版本>"
+gh run watch <run-id> --repo chanyuenpang/dsh-cindy-host
+# 5. 核对 registry（刚发布后要等几分钟到几十分钟才可见）
+npm view dsh-cindy-host dist-tags.latest shasum dist.integrity
+# 6. 从 registry 干净安装一次到全新的 DSH_HOME/profile 并启动，读 /api/dsh-cindy-host/status
+# 7. 回填 doc/releases/<版本>.md 的发布后验证，更新 GitHub Release 说明和相关 issue
+```
+
+**改过「插件如何找到宿主的 DSH 包」的版本**：发布前另跑一次 profile 之外的安装形态（第 7 节检查清单里的 `tools/desktop-link-layout-probe.mjs`）。
 
 ## 6. 回滚与撤版
 
@@ -291,3 +323,9 @@ Trusted Publishing 设置为 GitHub，repository `chanyuenpang/dsh-cindy-host`�
 > 必须在页面给出的期限内（这次是约两天）通过它成功发布一次，状态才会变成 *Valid*；过期后显示 *Expired*，
 > CI 的 OIDC 交换会被拒（表现为 `npm denied OIDC exchange (HTTP 404)`）。处理：删掉过期连接、按原样重建、
 > 立刻 `gh workflow run publish.yml -f publish=true --ref main` 发一次，然后回 npm 的包 Settings 页确认 *Valid*。
+>
+> **npm 连接的两条规矩**：① 新建或修改连接后，必须在页面给出的期限内成功发一次，否则过期；
+> ② 在 npm 上新建、修改、删除连接，每次都要账号本人过两步验证，**等页面回到包的 Settings 页并看到连接出现在列表里**才算存上——
+> 停在验证页就不是存上了。
+>
+> **本机 npm token 只是备用**：npm 已明示 2027 年 1 月起吊销绕过两步验证的 token，不要依赖它发版。
