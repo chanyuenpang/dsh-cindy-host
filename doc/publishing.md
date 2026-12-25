@@ -286,3 +286,8 @@ Trusted Publishing 设置为 GitHub，repository `chanyuenpang/dsh-cindy-host`�
 [ ] 真机：告知 → 60s → 重启 → 复测现象
 [ ] 失败路径已想好（deprecate + 修复版本，而不是 unpublish）
 ```
+
+> **新建的可信发布连接有验证窗口（2026-12-25 踩到）**：npm 上新建 Trusted Publisher 连接后状态是 *Pending validation*，
+> 必须在页面给出的期限内（这次是约两天）通过它成功发布一次，状态才会变成 *Valid*；过期后显示 *Expired*，
+> CI 的 OIDC 交换会被拒（表现为 `npm denied OIDC exchange (HTTP 404)`）。处理：删掉过期连接、按原样重建、
+> 立刻 `gh workflow run publish.yml -f publish=true --ref main` 发一次，然后回 npm 的包 Settings 页确认 *Valid*。
