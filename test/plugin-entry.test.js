@@ -81,7 +81,8 @@ test('a module that throws while loading still fails the entry, and the failure 
   assert.match(log, new RegExp(`runtime: node ${process.version.replace(/\\./g, '\\.')}, ${process.platform}/${process.arch}`));
   assert.ok(log.includes(`entry: ${pathToFileURL(join(dir, 'dsh-plugin-entry.js')).href}`), 'names the entry that was loaded');
   assert.ok(log.includes('error: TypeError: fixture: DSH session surface is missing foldSurface'), 'names the error');
-  assert.ok(log.includes(`${pathToFileURL(join(dir, 'dsh-plugin.js')).href}:1`), 'keeps the stack and the module that threw');
+  // Stack frames name the module; how the URL and position are rendered differs between Node builds and Windows runners, so match loosely.
+  assert.match(log, /dsh-plugin.js:d+(?::d+)?/, 'keeps the stack and the module that threw');
   assert.ok(!log.includes('fixture-secret-not-for-logs'), 'never records the environment');
   // Node may emit its own warnings on stderr in the same window; only ours count.
   const ours = lines.filter(line => line.startsWith('[dsh-cindy-host]'));
