@@ -4,7 +4,9 @@ A Host-side adapter connecting current Cindy clients to DeepSeek Harness.
 
 ## Requirements and installation
 
-Version **0.1.56** adds DSH `0.3.0-rc.3` and `0.3.0-rc.4` without changing the Host behavior or requiring a version exemption. Both DSH releases require Node.js `^24.22.3 || >=26.13.1` for CLI use. The registered project picker, native Session adapter, model catalog and removed-device recovery are unchanged.
+Version **0.1.57** fixes a plugin installed from outside the host's `node_modules` — for example `link:` to a source directory — that stayed "not running" on DSH `0.2.3-alpha.4` and later, including `0.3.0-rc.4`, while registry and tarball installs were unaffected. Such a plugin can resolve `@deepseek-ai/dsh-session` but not `@deepseek-ai/dsh-session-store`, which holds `foldSurface`. The plugin now loads the store package that the host installs beside the session package. If the plugin still fails to load, the reason is written to `<DSH_HOME>/logs/dsh-cindy-host/dsh-cindy-host-load-error.log`. See [0.1.57 scope and verification](<doc/releases/0.1.57.md>).
+
+Version **0.1.56** added DSH `0.3.0-rc.3` and `0.3.0-rc.4` without changing the Host behavior or requiring a version exemption. Both DSH releases require Node.js `^24.22.3 || >=26.13.1` for CLI use. The registered project picker, native Session adapter, model catalog and removed-device recovery are unchanged.
 
 Cindy DeviceLink uses wire protocol 1. The settings page shows `0.1.82` as the **Cindy handshake identity**, not the plugin release or an installed Cindy version. Remote desktop (`device-link:remote-desktop:v1`) is not implemented: the Host has no screen capture or input injection, so it refuses that channel and Cindy clients report the refusal as an out-of-date desktop app.
 
@@ -15,7 +17,7 @@ The Agent, Session and Settings peer allowlist includes `0.3.0-rc.4`, `0.3.0-rc.
 Install the exact release in a CLI-managed profile:
 
 ```sh
-dsh plugin --profile <profile> add dsh-cindy-host@0.1.56
+dsh plugin --profile <profile> add dsh-cindy-host@0.1.57
 ```
 
 Reload the Host plugin after installation. A full DSH restart is separate. Keep existing Cindy sign-in, device identity and settings; do not run two Host processes with the same identity.

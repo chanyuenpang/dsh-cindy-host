@@ -277,6 +277,9 @@ Trusted Publishing 设置为 GitHub，repository `chanyuenpang/dsh-cindy-host`�
 [ ] 装完 profile-local @deepseek-ai 计数 == 0（没把某一代 DSH 拖进去）
 [ ] compose 通过 **并且真的启动**，GET /api/dsh-cindy-host/status → 200 installed=true
       （只做 compose 不算数：缺一个具名导出同样能 compose 通过，却在加载时让整个 profile 起不来）
+[ ] 改过「插件如何找到宿主的 DSH 包」时，再验一次 **profile 之外的安装形态**（`link:`）：
+      `ELECTRON_RUN_AS_NODE=1 "<DeepSeek Harness.exe>" tools/desktop-link-layout-probe.mjs --asar <app.asar> --previous-surface <旧版文件> --home <可写目录>`
+      （上面几步全是 profile 安装，只证明那一种；issue #5 就是 `link:` 装法在所有门禁都过的情况下起不来）
 [ ] 发布：`npm publish --access public`，再用 `npm view dsh-cindy-host version` 读回确认
       （刚发布后几十秒内可能 404，那是复制延迟，不是失败）；同时打 tag 推远端
 [ ] **从 registry 再装一次**到干净 home 并启动成功（发布渠道自己也要走一遍验收，不能只验本地 tarball）

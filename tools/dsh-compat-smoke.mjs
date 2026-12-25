@@ -74,6 +74,9 @@ const store = splitSurface ? await load('dsh-session-store') : surfaceEvents;
 assert.equal(surface.foldSurface, store.foldSurface);
 assert.equal(surface.deriveEventMessage, surfaceEvents.deriveEventMessage);
 assert.equal(surface.isAppendSurfaceEvent, surfaceEvents.isAppendSurfaceEvent);
+// Under the host's node_modules both packages resolve by name: the plugin must
+// use those instances, never a package found by a filesystem guess.
+assert.equal(surface.FOLD_SURFACE_SOURCE, splitSurface ? '@deepseek-ai/dsh-session-store' : '@deepseek-ai/dsh-session/surface');
 const { createUserMessage, createAssistantMessage } = await load('dsh-llm');
 const { Context } = await load('cordis');
 const { default: Loader } = await load('cordis-plugin-loader');
@@ -131,7 +134,9 @@ try {
   // Settings provider is deliberately a port fixture: this tests actual Loader
   // Config parsing and plugin mount, not profile persistence or Web rendering.
   root.provide('settings', { configure: () => () => {}, describe: () => [] });
-  const id = await root.loader.create({ id: 'dsh-cindy-host', name: pathToFileURL(join(pluginDir, 'src/dsh-plugin.js')).href, config: { transportEnabled: false } });
+  // Mount through the published package entry (package.json `exports["."]`),
+  // which is what a host imports; it re-exports this same `src/dsh-plugin.js`.
+  const id = await root.loader.create({ id: 'dsh-cindy-host', name: pathToFileURL(requirePlugin.resolve('dsh-cindy-host')).href, config: { transportEnabled: false } });
   await root.loader.await();
   const entry = root.loader.resolve(id);
   assert.ok(entry.fiber);

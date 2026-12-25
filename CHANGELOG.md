@@ -7,11 +7,18 @@
 | [@chanyuenpang](https://github.com/chanyuenpang) | 全部版本发布与日常维护（all releases & maintenance） |
 | [@Luckyre](https://github.com/Luckyre) | PR [#3](https://github.com/chanyuenpang/dsh-cindy-host/pull/3)：设置卡片握手身份标注修复（含测试与文档） |
 | [@vvtommy](https://github.com/vvtommy) | 快速上手指南（[90ebf5c](https://github.com/chanyuenpang/dsh-cindy-host/commit/90ebf5c)，2026-09-18） |
+| [@AapeAlex](https://github.com/AapeAlex) | [Issue #5](https://github.com/chanyuenpang/dsh-cindy-host/issues/5)：`link:` 安装时 `foldSurface` 无法加载的根因与验证过的修法 |
 
 ## Unreleased
 
 - Label the settings-card host line as **Cindy handshake identity** and show the **plugin release** separately (`· Cindy 握手身份 0.1.82 · 插件版本 0.1.49`), removing the "an installed Cindy desktop" misread that misdirected remote-desktop troubleshooting. Tests, README, device-management doc and the DeviceLink protocol truth doc updated. — by **@Luckyre** in [#3](https://github.com/chanyuenpang/dsh-cindy-host/pull/3); merge resolved the README conflict with 0.1.52, full suite 1393 pass / 0 fail.
 
+## 0.1.57 — 2026-12-25
+
+- Fix a plugin installed from outside a DSH profile (`link:` to a source directory) that stayed "not running" on every DSH release since `0.2.3-alpha.4` (reported and reproduced on `0.3.0-rc.4`), while registry and tarball installs worked. The plugin asked for `foldSurface` only through the package name `@deepseek-ai/dsh-session-store`; a linked plugin cannot resolve that name, although the package is installed in the host next to `@deepseek-ai/dsh-session`. The lookup now falls back to the store package beside the resolved session package and uses the host's own module. Reported with a verified diagnosis by **@AapeAlex** in [#5](https://github.com/chanyuenpang/dsh-cindy-host/issues/5).
+- Record a load failure before it reaches the host. The package entry is now a thin wrapper around `src/dsh-plugin.js`; when any plugin module throws while loading, it writes the error to `<DSH_HOME>/logs/dsh-cindy-host/dsh-cindy-host-load-error.log`, prints one line to `stderr` and rethrows the original error. DSH Desktop showed nothing for this failure, which made the import problem above look like a dead plugin.
+- Fail with the package names and paths that were tried when no Session Store can be loaded at all, instead of `DSH session surface is missing foldSurface`.
+- Unchanged: the DSH peer allowlist, `foldSurface`/event-helper behaviour, settings, device binding, Cindy handshake identity `0.1.82` and DeviceLink protocol 1.
 
 ## 0.1.56 — 2026-12-18
 

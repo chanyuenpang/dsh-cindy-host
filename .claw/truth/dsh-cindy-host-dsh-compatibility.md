@@ -9,6 +9,8 @@ The official public `0.1.54` artifact (SHA-256 `1610a91a056a67082b3c73199cb557ff
 
 The official public `0.1.55` artifact (102 files, SHA-256 `5fa1f9ebafe4e35a5db59a4d0363f3dae89c0d2e47024d4348abd63f622a7c05`, SRI `sha512-C7F7cMJ52AZVLMe8hPn/+2eYH7xjy09WVYMdAgwi9dCmHV2VsK3EsV+xx/DGF2oyZ6gyCGquBjBzH1FFwOur/Q==`) matched Git release commit `e961fde74bca77cde1ab224ff3508f526f3d29c3` (`v0.1.55`) and was published at `2026-12-15T11:04:29.470Z`, moving `latest` to it. It passed the isolation shape on DSH `0.3.0-rc.2` (Windows x64; plugin suite on Node 24.12.0, DSH runtime on Node 24.22.3): 7/7 real SDK smoke checks, fresh tarball and fresh registry installs with 102/102 matching files and no profile-local DSH SDK, compose plus Web activation with the card boot entry, `status` at plugin `0.1.55` and no handler errors, 1,393 passed / 14 skipped / 0 failed in the full project suite, 44/44 focused regressions, and channel audit with 0 unclassified. The release also carries the session-list budget changes that were already in the working tree. Publication, the release commit, and the tag are done; no production profile, account, device, real-account, relay, handset, macOS/Linux, or cross-platform test was performed, and production deployment was not performed. See [0.1.55 release record](../../doc/releases/0.1.55.md).
 
+Compatibility also depends on **where the plugin is installed from**, not only on the DSH version (issue #5, fixed in `0.1.57`). Since DSH `0.2.3-alpha.4`, `foldSurface` is in `@deepseek-ai/dsh-session-store`; a plugin installed into a profile resolves that package by name, while a plugin mounted from outside the profile (a `link:` to a source directory) can resolve `@deepseek-ai/dsh-session` but not the store. `src/dsh-session-surface-resolver.js` therefore loads the store by name first and otherwise from the `dsh-session-store` package beside the resolved session package; see ADR 0013. The package entry is `src/dsh-plugin-entry.js`, which records a module-evaluation failure in `<DSH_HOME>/logs/dsh-cindy-host/dsh-cindy-host-load-error.log` and rethrows it, because before `apply` there is no logger, route or diagnostics to report through. The Desktop `0.3.0-rc.4` packages in `resources/app.asar/dsh/node_modules/@deepseek-ai` were byte-identical to the npm `0.3.0-rc.4` packages for Session, Session Store, Agent and Settings (entry files and manifests, checked 2026-12-25); when a report says "the host differs from npm", read the asar before changing code. See the [0.1.57 release record](../../doc/releases/0.1.57.md) for the candidate evidence and its limits.
+
 The live session projection uses the host services present in current DSH Web:
 
 - `src/dsh-plugin.js` resolves the source through `SOURCE_SERVICES = ['sessionController', 'apiProxy']`: `ctx.inject([name], …)` waits for the service and re-runs on removal, so a service that activates after this plugin still wires up. `sessionController` is what current DSH Web mounts and is preferred.
@@ -19,6 +21,9 @@ The live session projection uses the host services present in current DSH Web:
 
 - `package.json` (`version`, exact `peerDependencies`)
 - `src/dsh-plugin.js` (optional service discovery and source selection; `withAgentScope` uses `acquireScope()`/async disposal for draft skills and keeps the legacy fallback)
+- `src/dsh-plugin-entry.js`, `src/plugin-load-diagnostic.js` (package entry; records and rethrows a module-evaluation failure)
+- `src/dsh-session-surface-resolver.js`, `src/dsh-session-surface.js` (where `foldSurface` and the event helpers are loaded from, by DSH version and installation shape)
+- `test/dsh-session-surface.test.js`, `test/plugin-entry.test.js` (resolution order, linked layout, entry exports, load-error log)
 - `src/dsh-session-source.js` (`createSessionControllerSource`, session visibility filtering)
 - `test/dsh-plugin.test.js`, `test/dsh-session-source.test.js` (plugin/source contracts)
 - `test/dsh-alpha-compat.test.js`, `test/release-identity.test.js`, and `tools/dsh-compat-smoke.mjs` (explicit supported/rejected peer matrix, release identity, isolated core-contract smoke)
@@ -31,6 +36,8 @@ The live session projection uses the host services present in current DSH Web:
 - Unit tests establish adapter contracts; a clean-host runtime smoke establishes startup/status only. Keep those scopes distinct.
 - A published artifact's results must be tied to its exact integrity and source revision; never substitute a different candidate's results.
 - The retained `apiProxy` adapter is optional legacy compatibility, not evidence that current DSH Web provides that service.
+- One DSH version verified through one installation shape proves that shape only. A profile install (tarball or registry) and a plugin mounted from outside the profile resolve host packages differently; a change to how this plugin resolves a DSH package needs both.
+- A plugin listed as "not running" with nothing in the host logs is a module that threw while evaluating. Read `<DSH_HOME>/logs/dsh-cindy-host/dsh-cindy-host-load-error.log` first.
 
 <!-- state: history -->
 ## Evolution history
@@ -44,3 +51,8 @@ Public 0.1.54 and its 2026-12-14 isolated verification are now the current compa
 ### Public 0.1.55 for DSH 0.3.0-rc.2
 
 The release advanced the package to 0.1.55 and added the exact DSH `0.3.0-rc.2` peers. The only 0.3.0-rc.2 SDK content changes outside manifests concern the Computer use bundle migration in `dsh-app-boot`; the plugin's surfaces were unchanged, so the compatibility fix is an allowlist and test/tool matrix update. The public package passed isolated native install from both the tarball and the registry, compose, Web activation, real SDK smoke, the full project suite, focused regressions, and the channel audit on Windows x64. It was published, committed as `e961fde`, and tagged `v0.1.55`; production installation and restart remain pending.
+
+<!-- dated: 2026-12-25 -->
+### 0.1.57: installation shape joins DSH version as a compatibility axis
+
+Issue #5 showed `0.1.56` staying "not running" on Desktop `0.3.0-rc.4` when installed through `link:`, while every release gate (profile installs) passed. The store package was requested by name only; `0.1.57` adds the fallback to the store package beside the resolved session package, wraps the package entry so a module-evaluation failure is logged under the DSH home before it is rethrown, and leaves the peer allowlist, handshake identity and protocol unchanged. The release gates had verified one installation shape per DSH version; that blind spot, and the rule that replaced it, are in ADR 0013.
