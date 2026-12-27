@@ -19,6 +19,20 @@ function fixture(initial = {}) {
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
+test('cold start reads a volatile root before any settings event, including a restart', () => {
+  for (const transportEnabled of [false, true]) for (const remoteControlEnabled of [false, true]) {
+    const saved = { ...DEFAULT_HOST_SETTINGS, transportEnabled, remoteControlEnabled,
+      deviceName: 'fixture', controllers: { phone: { state: 'authorized' } } };
+    const settings = { describe: () => assert.fail('must not depend on the settings UI') };
+    for (let boot = 0; boot < 2; boot++) {
+      const ref = { get: () => saved };
+      const scope = createSettingsScope({ settings }, NS, ref);
+      assert.deepEqual(scope.get(), saved);
+      assert.notEqual(scope.get().controllers, saved.controllers);
+    }
+  }
+});
+
 test('desktop re-reads external settings changes without a plugin remount', () => {
   const f = fixture();
   const observed = [];
@@ -109,6 +123,25 @@ test('plugin subscribes to the correct settings event and contains early failure
   assert.equal(reads, 0);
   assert.doesNotThrow(() => listener(NS, 2));
   assert.equal(reads, 1);
+});
+
+test('Windows credentials arriving during endpoint lookup are not missed', { skip: process.platform !== 'win32' }, async () => {
+  const { ctx } = fixture();
+  let mount, provide, reads = 0;
+  ctx.on = () => () => {};
+  ctx.effect = (fn, label) => { if (label === 'dsh-cindy-host runtime') mount = fn; };
+  ctx.inject = ([name], fn) => { if (name === 'credentials') provide = fn; };
+  apply(ctx, DEFAULT_HOST_SETTINGS); // No transport and no real credentials.
+  const starting = mount();
+  // Enter the queued start, but do not let the asynchronous lookup finish.
+  await Promise.resolve().then(() => {});
+  provide({ effect: fn => fn(), credentials: {
+    readRecord: async () => { reads++; return undefined; },
+    modifyRecord: () => assert.fail('unexpected write'), deleteRecord: () => assert.fail('unexpected delete'),
+  } });
+  const dispose = await starting;
+  try { await flush(); assert.equal(reads, 1, 'one replacement binds the now available store'); }
+  finally { await dispose(); }
 });
 
 test('external switch changes reach real Host authentication and disable it again', async () => {

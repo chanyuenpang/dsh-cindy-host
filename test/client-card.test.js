@@ -261,7 +261,8 @@ test('renders the switch, the state, the device section and the host id', () => 
   assert.match(html, /Cindy 手机连接/);
   assert.match(html, /role="switch"/);
   assert.match(html, /aria-checked="true"/, 'the switch mirrors the settings value');
-  assert.match(html, /未连接/, 'no status poll has answered yet');
+  assert.match(html, /正在读取连接状态/);
+  assert.doesNotMatch(html, /未连接|国内版|国际版/);
   assert.match(html, /账号设备/);
 });
 
@@ -306,6 +307,23 @@ test('maps every connection state to its label and color', () => {
   assert.equal(view.showReconnect, true);
   assert.equal(view.showLogin, false);
   assert.equal(view.devices.length, 1);
+});
+
+test('startup, restore and unavailable credentials do not prompt for another login', () => {
+  const { resolveCardView } = loadClientBundle().moduleExports.__internals;
+  const on = { status: 'ready', value: { remoteControlEnabled: true } };
+  const off = { status: 'ready', value: {} };
+  const login = { authenticated: false, required: false };
+  for (const snapshot of [on, off]) {
+    assert.equal(resolveCardView(null, snapshot).showLogin, false);
+    for (const state of ['authenticating', 'failed', 'connecting']) {
+      assert.equal(resolveCardView({ state, login }, snapshot).showLogin, false);
+    }
+  }
+  const idle = { state: 'disconnected', login };
+  assert.equal(resolveCardView(idle, on).showLogin, false);
+  assert.equal(resolveCardView(idle, { status: 'loading' }).showLogin, false);
+  assert.equal(resolveCardView(idle, off).showLogin, true, 'explicit offline sign-in remains possible');
 });
 
 test('a Host that needs a login shows the form instead of a reconnect', () => {

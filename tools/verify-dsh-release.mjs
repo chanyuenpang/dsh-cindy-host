@@ -127,7 +127,7 @@ try {
 
   const smoke = run('compat-smoke', process.execPath, [join(repoRoot, 'tools/dsh-compat-smoke.mjs'), '--runtime', runtime, '--plugin', pluginDir]);
   process.stdout.write(smoke.stdout);
-  assert.match(smoke.stdout, /7\/7 .*core-contract checks passed/);
+  assert.match(smoke.stdout, /8\/8 .*core-contract checks passed/);
   console.log(`PASS dsh ${dshVersion}: real SDK smoke`);
 
   const cli = join(cliRoot, 'lib/bin.js');

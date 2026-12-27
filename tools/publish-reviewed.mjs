@@ -33,9 +33,22 @@ assert.equal(asset.status, 200); const bytes = Buffer.from(await asset.arrayBuff
 assert.equal(createHash('sha256').update(bytes).digest('hex'), review.sha256);
 const sri = 'sha512-' + createHash('sha512').update(bytes).digest('base64');
 assert.equal(review.integrity, sri); writeFileSync(artifact, bytes, { flag:'wx' });
+// A long installation gate can outlive the registry's idle connection. Retry
+// only interrupted metadata reads, never a write or a rejected identity check.
+async function metadata() {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(`${registry}/${name}`, { cache:'no-store', headers: { connection: 'close' }, signal:AbortSignal.timeout(20000) });
+      assert.equal(res.status, 200);
+      return await res.json();
+    } catch (error) {
+      if (attempt >= 3 || !(error instanceof TypeError || error.name === 'TimeoutError')) throw error;
+      await delay(1000 * (attempt + 1));
+    }
+  }
+}
 const state = async () => {
-  const res = await fetch(`${registry}/${name}`, { cache:'no-store', signal:AbortSignal.timeout(20000) });
-  assert.equal(res.status,200); const r = await res.json(); assert.equal(r.name,name);
+  const r = await metadata(); assert.equal(r.name,name);
   const tags = r['dist-tags']; assert.ok(tags.latest === review.previousLatest || tags.latest === v, 'latest changed; inspect before continuing');
   const dist = r.versions[v]?.dist; if (dist) assert.equal(dist.integrity,sri,'immutable version collision');
   return { tags, dist };
@@ -47,7 +60,15 @@ const command = (args) => {
 const cli = env.PUBLISH_NPM_CLI; assert.ok(cli);
 const npm = (...args) => command([cli,...args,'--registry',registry]);
 const gate = (target, installed) => assert.ok(command(['tools/verify-dsh-release.mjs','--artifact',artifact,'--sha256',review.sha256,'--dsh',target,...(installed ? ['--registry-install']:[])]));
-const awaitState = async (test) => { for(let i=0; i<18; i++){ const s=await state(); if(test(s)) return s; if(i<17) await delay(5000); } throw Error('registry state uncertain; inspect or re-run this same workflow run, do not publish again blindly'); };
+const awaitState = async (test) => {
+  const deadline = Date.now() + 10 * 60_000;
+  do {
+    const s = await state();
+    if (test(s)) return s;
+    await delay(5000);
+  } while (Date.now() < deadline);
+  throw Error('registry state uncertain; inspect or re-run this same workflow run, do not publish again blindly');
+};
 for (const target of review.targets) gate(target,false);
 let s = await state();
 if (!s.dist) {

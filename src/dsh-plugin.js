@@ -1728,7 +1728,10 @@ export function createSettingsScope(ctx, entryId, projected) {
     validateHostSettings(next);
     return next;
   };
-  let current = snapshot(projected);
+  // A volatile root is a reference on newer Cordis versions. Spreading the
+  // reference itself silently replaced every persisted field with its default
+  // until the first settings event. Older hosts pass an ordinary object.
+  let current = snapshot(typeof projected?.get === 'function' ? projected.get() : projected);
   const watchers = new Set();
   const report = (error) => ctx.logger?.warn?.(`dsh-cindy-host settings: a watcher failed and was contained: ${String(error)}`);
   const publish = (next) => {
@@ -1819,6 +1822,7 @@ export function apply(ctx, config) {
   const scope = createSettingsScope(ctx, settingsNamespace(SETTINGS_NAMESPACE), config);
   let runtime;
   let nativeCredentials;
+  let waitingForWindowsStore = false;
   const credentialPorts = createCredentialStore({ getCredentials: () => nativeCredentials });
   // The source can arrive before OR after the runtime: `startHost` awaits a
   // Cindy session before resolving, while `ctx.inject` fires the moment the DSH
@@ -1938,7 +1942,8 @@ export function apply(ctx, config) {
     credentialCtx.effect(() => {
       const provider = credentialCtx.get?.('credentials') ?? credentialCtx.credentials;
       nativeCredentials = provider;
-      if (runtime && scope.get().transportEnabled) {
+      const settings = scope.get();
+      if (waitingForWindowsStore || (runtime && (settings.transportEnabled || settings.remoteControlEnabled))) {
         void Promise.resolve().then(() => rebuildRuntime())
           .catch(error => noteBoundaryError('credential-store-ready', error));
       }
@@ -1956,8 +1961,12 @@ export function apply(ctx, config) {
       if (previous) await previous.stop();
       if (runtimeDisposed || !lease()) return;
       let admitted = false;
+      // The provider can arrive while startHost awaits its endpoint lookup,
+      // before `runtime` exists. Keep that start consistently unavailable; the
+      // queued replacement will bind endpoints and restore the session together.
+      waitingForWindowsStore = process.platform === 'win32' && !nativeCredentials;
       const next = await startHost(undefined, scope.get(), {
-        credentialPorts,
+        credentialPorts: waitingForWindowsStore ? createCredentialStore() : credentialPorts,
         // Preserve explicit sign-in proof for the first hello, before any refresh.
         initialSession,
         // A provider, not a snapshot: these callbacks come from the injected

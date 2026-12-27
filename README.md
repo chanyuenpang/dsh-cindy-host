@@ -6,6 +6,8 @@ Releases are published to npm through GitHub Actions trusted publishing; see [th
 
 ## Requirements and installation
 
+Version **0.1.61** restores the saved phone connection switch at startup, before Settings opens. An enabled Host attempts to resume its saved session. The settings page waits for a status response instead of prompting for another code during recovery.
+
 Version **0.1.60** updates sign-in in Settings → Cindy Phone Link. Choose your phone's account region to see available methods, then follow the prompts for the selected method. The DSH peer allowlist is unchanged from 0.1.59.
 
 Version **0.1.59** also admits the exact DSH `0.4.0-alpha.3` and `0.4.0-rc.1` hosts. The 0.1.58 compatibility candidate adds DSH `0.3.0-rc.5` and `0.4.0-alpha.1`. On environment-backed workspaces, the picker and project order use the main directory; earlier hosts retain their registered path.
@@ -23,7 +25,7 @@ The Agent, Session and Settings peer allowlist includes `0.4.0-rc.1`, `0.4.0-alp
 Install the exact release in a CLI-managed profile:
 
 ```sh
-dsh plugin --profile <profile> add dsh-cindy-host@0.1.60
+dsh plugin --profile <profile> add dsh-cindy-host@0.1.61
 ```
 
 Reload the Host plugin after installation. A full DSH restart is separate. Keep existing Cindy sign-in, device identity and settings; do not run two Host processes with the same identity.

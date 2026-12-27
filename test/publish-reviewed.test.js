@@ -21,7 +21,10 @@ function fixture(scenario) {
 const scenario=${JSON.stringify(scenario)}, sri=${JSON.stringify(integrity)}, v='0.1.58', tag='verify-0-1-58-123';
 const tags={latest:scenario==='newer'?'0.1.59':'0.1.57','another-tag':'0.1.40'},versions={};
 if(scenario==='collision') versions[v]={dist:{integrity:'wrong'}}; if(scenario==='resume'){versions[v]={dist:{integrity:sri}};tags[tag]=v;}
-globalThis.fetch=async url=>{if(String(url).startsWith('https://github.com/'))return new Response('synthetic artifact');if(url!=='https://registry.npmjs.org/dsh-cindy-host')throw Error('unexpected URL');return Response.json({name:'dsh-cindy-host',versions,'dist-tags':tags});};
+let interrupted=false;
+globalThis.fetch=async url=>{if(String(url).startsWith('https://github.com/'))return new Response('synthetic artifact');if(url!=='https://registry.npmjs.org/dsh-cindy-host')throw Error('unexpected URL');
+if(scenario==='read-disconnect' && versions[v] && !interrupted){interrupted=true;throw TypeError('fetch failed');}
+return Response.json({name:'dsh-cindy-host',versions,'dist-tags':tags});};
 cp.spawnSync=(_,args)=>{const log=s=>appendFileSync('events',s+'\\n');if(args[0]==='tools/verify-dsh-release.mjs'){const registry=args.includes('--registry-install');log(registry?'verify-registry':'verify-artifact');return {status:registry&&scenario==='bad-install'?1:0};}if(args[0]!=='dummy-cli')throw Error('unexpected executable');
 if(args[1]==='publish'){if(!args[2].endsWith('.tgz')||args[args.indexOf('--tag')+1]!==tag)throw Error('wrong artifact or tag');log('publish');versions[v]={dist:{integrity:sri}};tags[tag]=v;return {status:scenario==='lost-reply'?1:0};}
 if(args[1]==='dist-tag'&&args[2]==='add'&&args[3]==='dsh-cindy-host@'+v&&args[4]==='latest'){log('promote');tags.latest=v;return {status:0};}
@@ -35,6 +38,7 @@ if(args[1]==='dist-tag'&&args[2]==='rm'&&args[3]==='dsh-cindy-host'&&args[4]===t
 for(const [scenario,success,events] of [
   ['new',true,['verify-artifact','publish','verify-registry','promote','cleanup']],
   ['lost-reply',true,['verify-artifact','publish','verify-registry','promote','cleanup']],
+  ['read-disconnect',true,['verify-artifact','publish','verify-registry','promote','cleanup']],
   ['resume',true,['verify-artifact','verify-registry','promote','cleanup']],
   ['bad-install',false,['verify-artifact','publish','verify-registry']],
   ['newer',false,['verify-artifact']],['collision',false,['verify-artifact']],['no-target',false,[]],

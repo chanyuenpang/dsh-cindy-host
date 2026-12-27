@@ -2,6 +2,8 @@
 
 ## Scope and usage
 
+With phone connection enabled, the Host reads the saved switch and restores the local session on startup without waiting for Settings to open. Wait for the first status response. A locked credential store is not a sign-out: resolve the storage error instead of requesting a code. With connection explicitly off, manual sign-in remains available but does not start transport.
+
 The settings-page flow supports the official `cn` and `global` account regions, provider discovery, enabled Apple/Google/WeChat browser login, phone/email verification, organization/email discovery, explicit region confirmation, account choice, required contact binding and SSO verification. Availability is controlled by each auth deployment; disabled methods are not invented. Select the same region and account as the phone. Cross-region accounts are separate, even for the same Apple identity.
 
 Choose **Mainland China** or **Global** to load that region's sign-in options. Select an available method or enterprise SSO. For browser sign-in, open the official authorization link and return to the settings page for any required continuation. Authentication does not turn the phone connection switch on. Cancelling or navigating away cancels an uncommitted attempt. A second settings page cannot silently adopt the first page's attempt; explicit start-over is required. Saving a session is the short, non-cancellable commit boundary; logout fences and drains it before clearing the vault.

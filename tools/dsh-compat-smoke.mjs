@@ -83,6 +83,16 @@ const { Context } = await load('cordis');
 const { default: Loader } = await load('cordis-plugin-loader');
 const root = new Context();
 try {
+  // Exercise the real Cordis projection, not a hand-built plain config. Only
+  // the settings adapter runs with these synthetic flags, never a transport.
+  let coldSettings;
+  await root.plugin({ Config: plugin.Config, apply(_ctx, config) {
+    coldSettings = plugin.createSettingsScope({ settings: {} }, 'dsh-cindy-host', config).get();
+  } }, { transportEnabled: true, remoteControlEnabled: true, deviceName: 'cold-start' });
+  assert.equal(coldSettings.transportEnabled, true);
+  assert.equal(coldSettings.remoteControlEnabled, true);
+  assert.equal(coldSettings.deviceName, 'cold-start');
+  passed('packed plugin reads saved settings before the first settings event');
   await root.plugin(Loader, { baseUrl: anchor.href });
   for (const [id, name, config] of [
     ...(boundData ? [['session-data', 'dsh-session-data-persisted']] : []),
