@@ -324,8 +324,16 @@ test('renders region selection before loading provider-backed sign-in options', 
   const { LoginForm } = moduleExports.__internals;
   const html = render(React.createElement(LoginForm, { flow: null, fields: { region: 'cn' }, error: '验证码错误' }));
   assert.match(html, /登录 Cindy/); assert.match(html, /国内版/); assert.match(html, /国际版/);
-  assert.match(html, /加载登录方式/); assert.match(html, /验证码错误/);
-  assert.doesNotMatch(html, /通过 Apple 登录/, 'providers must be discovered before showing methods');
+  assert.match(html, /账号区域/); assert.match(html, /验证码错误/);
+  assert.doesNotMatch(html, /<select|加载登录方式/);
+  const starts = [];
+  const tree = LoginForm({ onStart: (...args) => starts.push(args) });
+  for (const label of ['国内版', '国际版']) {
+    findElement(tree, el => el.type === 'button' && el.props.children[0] === label).props.onClick();
+  }
+  assert.deepEqual(starts, [['cn', false], ['global', false]]);
+  assert.match(render(React.createElement(LoginForm, { busy: true })), /正在加载登录方式/);
+  assert.doesNotMatch(html, /Apple 登录/, 'providers must be discovered before showing methods');
 });
 
 test('renders backend-owned multi-account choices without browser tickets', () => {
@@ -336,6 +344,21 @@ test('renders backend-owned multi-account choices without browser tickets', () =
   ] } }));
   assert.match(html, /请选择要登录的账户/); assert.match(html, /个人账户/); assert.match(html, /公司账户/);
   assert.doesNotMatch(html, /loginTicket|bindTicket|accessToken/);
+});
+
+test('host locale selects login copy and sealed steps have no restart controls', () => {
+  const { moduleExports } = loadClientBundle();
+  let active = 'en-US', sync;
+  moduleExports.apply({
+    get: () => ({ getLocale: () => ({ active }), subscribe: listener => { sync = listener; } }),
+    effect: callback => callback(), inject() {},
+  });
+  const draw = flow => render(React.createElement(moduleExports.__internals.LoginForm, { flow }));
+  assert.match(draw(null), /Mainland China/);
+  assert.match(draw({ step: 'verification-code', kind: 'email' }), /Change email/);
+  for (const step of ['committing', 'completed']) assert.doesNotMatch(draw({ step }), /<button/);
+  active = 'zh-CN'; sync();
+  assert.match(draw(null), /国内版/);
 });
 
 test('renders each device with its name, platform and id', () => {
@@ -478,11 +501,15 @@ test('login UI shows enabled regional providers, continuation steps and safe off
   for (const region of ['cn', 'global']) {
     const providers = { phone: region === 'cn', email: region === 'global', social: region === 'cn' ? ['apple', 'wechat'] : ['apple', 'google'] };
     const html = render(React.createElement(LoginForm, { flow: { region, step: 'identifier', providers }, fields: { kind: 'phone' } }));
-    assert.match(html, /通过 Apple 登录/); assert.match(html, /企业 SSO 登录/);
+    assert.match(html, /Apple 登录/); assert.match(html, /企业 SSO/);
+    assert.doesNotMatch(html, /组织 ID/);
+    const enterprise = render(React.createElement(LoginForm, { flow: { region, step: 'identifier', providers }, fields: { kind: 'org' } }));
+    assert.match(enterprise, /企业 SSO 登录/); assert.match(enterprise, /组织 ID/);
+    assert.doesNotMatch(enterprise, /autoComplete="(tel|email)"/i);
     assert.equal(html.includes('微信登录'), region === 'cn'); assert.equal(html.includes('Google'), region === 'global');
   }
   for (const [step, extra, expected] of [
-    ['binding', { bindType: 'email' }, /验证并绑定/],
+    ['binding', { bindType: 'email' }, /绑定联系方式/],
     ['sso-verification', { targetMasked: 'p***@example.com' }, /额外验证/],
     ['region-confirmation', { targetRegion: 'global' }, /确认切换区域/],
     ['captcha', { challengeUrl: 'https://auth.cindy.app/captcha/turnstile' }, /无法自动读取/],
@@ -491,6 +518,8 @@ test('login UI shows enabled regional providers, continuation steps and safe off
   assert.equal(safeLoginUrl('javascript:alert(1)', 'global'), null);
   assert.equal(safeLoginUrl('https://auth.cindy.com.cn/x', 'global'), null);
   assert.equal(safeLoginUrl('https://user:secret@auth.cindy.app/x', 'global'), null);
+  const unsafe = render(React.createElement(LoginForm, { flow: { region: 'cn', step: 'browser', authorizationUrl: 'https://auth.cindy.app/' } }));
+  assert.doesNotMatch(unsafe, /href=/); assert.match(unsafe, /官方链接不可用/);
 });
 
 function authPanelHarness(fetch) {
@@ -508,6 +537,72 @@ function authPanelHarness(fetch) {
     for (const hook of hooks) if (hook?.pending) { const run = hook.pending; hook.pending = null; hook.cleanup = run(); } return element; };
   return { tree, get completions() { return completions; }, unmount() { for (const hook of hooks) hook?.cleanup?.(); } };
 }
+
+test('login form submits only the chosen method and clears unrelated input', async () => {
+  const calls = [];
+  const h = authPanelHarness(async (_url, init) => {
+    const body = JSON.parse(init.body); calls.push(body);
+    return { json: async () => ({ ok: true, view: { attemptId: 'test', revision: calls.length, region: 'cn', step: 'identifier', providers: { phone: true, email: true } } }) };
+  });
+  const draw = () => { const el = h.tree(); return el.type(el.props); };
+  const submit = () => findElement(draw(), el => el.type === 'form').props.onSubmit({ preventDefault() {} });
+  try {
+    await h.tree().props.onStart('cn', false);
+    submit(); assert.equal(calls.length, 1);
+    h.tree().props.onField('identifier', '12345');
+    findElement(draw(), el => el.type === 'button' && el.props.children[1] === '邮箱').props.onClick();
+    assert.equal(findElement(draw(), el => el.type === 'input').props.value, '');
+    h.tree().props.onField('identifier', 'test@example.com');
+    submit(); submit();
+    assert.deepEqual(calls.slice(1), [{ action: 'discover_email', attemptId: 'test', revision: 1, identifier: 'test@example.com', kind: 'email' }]);
+  } finally { h.unmount(); }
+});
+
+test('changing email stays in the same region and method without taking over another login', async () => {
+  const calls = [];
+  const h = authPanelHarness(async (_url, init) => {
+    const body = JSON.parse(init.body); calls.push(body);
+    const step = { start: 'identifier', personal_email: 'verification-code', cancel: 'cancelled' }[body.action];
+    const view = { region: 'cn', attemptId: 'test', step, kind: 'email', revision: calls.length, providers: { phone: true, email: true } };
+    return { json: async () => ({ ok: true, view }) };
+  });
+  try {
+    await h.tree().props.onStart('cn', false);
+    await h.tree().props.onAction('personal_email');
+    const screen = h.tree();
+    await findElement(screen.type(screen.props), el => el.type === 'button' && el.props.children === '更换邮箱').props.onClick();
+    assert.equal(h.tree().props.fields.kind, 'email');
+    assert.deepEqual(calls.slice(-2), [{ action: 'cancel', attemptId: 'test' }, { action: 'start', region: 'cn', takeover: false }]);
+  } finally { h.unmount(); }
+});
+
+test('binding and SSO verification reveal the code field only after delivery; resend and cancel clear secrets', async () => {
+  for (const [step, action] of [['binding', 'binding_request'], ['sso-verification', 'sso_request']]) {
+    let revision = 0;
+    const h = authPanelHarness(async (_url, init) => {
+      const { action: command } = JSON.parse(init.body);
+      const view = { region: 'global', attemptId: 'test', step: command === 'cancel' ? 'cancelled' : step, revision: ++revision, bindType: 'email' };
+      return { json: async () => ({ ok: revision !== 2, view, code: revision === 2 ? 'REQUEST_TIMEOUT' : undefined }) };
+    });
+    try {
+      await h.tree().props.onStart('global', false);
+      const data = step === 'binding' ? { identifier: 'test@example.com' } : {};
+      if (data.identifier) h.tree().props.onField('binding', data.identifier);
+      await h.tree().props.onAction(action, data);
+      assert.doesNotMatch(render(h.tree()), /<input[^>]*one-time-code|验证码已发送/);
+      await h.tree().props.onAction(action, data);
+      assert.match(render(h.tree()), /<input[^>]*one-time-code/); assert.match(render(h.tree()), /验证码已发送/);
+      if (data.identifier) { assert.match(render(h.tree()), /验证并绑定/); assert.doesNotMatch(render(h.tree()), /test@example.com/); }
+      h.tree().props.onField('code', '123456');
+      await h.tree().props.onAction(action, data);
+      assert.equal(h.tree().props.fields.code, '');
+      assert.match(render(h.tree()), /验证码已重新发送/);
+      await h.tree().props.onAction('cancel');
+      assert.deepEqual(h.tree().props.fields, { region: 'global' });
+      assert.match(render(h.tree()), /账号区域/);
+    } finally { h.unmount(); }
+  }
+});
 
 test('login UI ignores an old poll after cancel and never stores backend tickets', async () => {
   let finishRead; const delayed = new Promise(resolve => { finishRead = resolve; }); const calls = [];

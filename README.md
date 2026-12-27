@@ -6,6 +6,8 @@ Releases are published to npm through GitHub Actions trusted publishing; see [th
 
 ## Requirements and installation
 
+Version **0.1.60** updates sign-in in Settings → Cindy Phone Link. Choose your phone's account region to see available methods, then follow the prompts for the selected method. The DSH peer allowlist is unchanged from 0.1.59.
+
 Version **0.1.59** also admits the exact DSH `0.4.0-alpha.3` and `0.4.0-rc.1` hosts. The 0.1.58 compatibility candidate adds DSH `0.3.0-rc.5` and `0.4.0-alpha.1`. On environment-backed workspaces, the picker and project order use the main directory; earlier hosts retain their registered path.
 
 Version **0.1.57** fixes a plugin installed from outside the host's `node_modules` — for example `link:` to a source directory — that stayed "not running" on DSH `0.2.3-alpha.4` and later, including `0.3.0-rc.4`, while registry and tarball installs were unaffected. Such a plugin can resolve `@deepseek-ai/dsh-session` but not `@deepseek-ai/dsh-session-store`, which holds `foldSurface`. The plugin now loads the store package that the host installs beside the session package. If the plugin still fails to load, the reason is written to `<DSH_HOME>/logs/dsh-cindy-host/dsh-cindy-host-load-error.log`. See [0.1.57 scope and verification](<doc/releases/0.1.57.md>).
@@ -21,7 +23,7 @@ The Agent, Session and Settings peer allowlist includes `0.4.0-rc.1`, `0.4.0-alp
 Install the exact release in a CLI-managed profile:
 
 ```sh
-dsh plugin --profile <profile> add dsh-cindy-host@0.1.59
+dsh plugin --profile <profile> add dsh-cindy-host@0.1.60
 ```
 
 Reload the Host plugin after installation. A full DSH restart is separate. Keep existing Cindy sign-in, device identity and settings; do not run two Host processes with the same identity.
