@@ -11,6 +11,10 @@ on:
         required: false
         default: false
         type: boolean
+      finish_verified_059:
+        description: "Finish only the already registry-verified 0.1.59 staging run (no publish)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +25,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  finish-verified-059:
+    if: github.event_name == 'workflow_dispatch' && inputs.finish_verified_059 && !inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - run: npm install -g npm@12.2.3
+      - name: Validate original run and immutable package; finish owned tag only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/finish-verified-059.sh
   publish:
+    if: github.event_name == 'push' || !inputs.finish_verified_059
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
