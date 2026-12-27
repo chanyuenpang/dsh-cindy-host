@@ -15,10 +15,6 @@ on:
         description: "Finish only the already registry-verified 0.1.59 staging run (no publish)"
         type: boolean
         default: false
-      cleanup_verified_060:
-        description: "Remove only the verified 0.1.60 staging tag (no publish or promotion)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -30,7 +26,7 @@ concurrency:
 
 jobs:
   finish-verified-059:
-    if: github.event_name == 'workflow_dispatch' && inputs.finish_verified_059 && !inputs.cleanup_verified_060 && !inputs.publish && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.finish_verified_059 && !inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -47,46 +43,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/finish-verified-059.sh
-  cleanup-verified-060:
-    if: github.event_name == 'workflow_dispatch' && inputs.cleanup_verified_060 && !inputs.finish_verified_059 && !inputs.publish && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: '9225cd05c11556da3df9ebaa02a7d6db6535b0ca'
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.22.3'
-      - run: npm install -g npm@12.2.3
-      - name: Check release identity, registry gates and tag ownership before cleanup
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          repo=chanyuenpang/dsh-cindy-host
-          test "$GITHUB_REPOSITORY" = "$repo"
-          sha=9225cd05c11556da3df9ebaa02a7d6db6535b0ca
-          test "$(gh api "repos/$repo/git/ref/tags/v0.1.60" --jq .object.sha)" = "$sha"
-          gh api "repos/$repo/actions/runs/52140449171/attempts/2" | jq -e --arg sha "$sha" '.event=="push" and .head_sha==$sha and .path==".github/workflows/publish.yml" and .status=="completed"' >/dev/null
-          gh run view 52140449171 --repo "$repo" --attempt 2 --log-failed > "$RUNNER_TEMP/gates"
-          grep -Fq 'PASS dsh 0.4.0-rc.1: native exact registry install, compose, 105-file identity, host-owned peers' "$RUNNER_TEMP/gates"
-          grep -Fq 'PASS dsh 0.4.0-rc.1: Web activation, plugin status 0.1.60, provider and project reads, no handler errors' "$RUNNER_TEMP/gates"
-          registry=https://registry.npmjs.org
-          tag=verify-0-1-60-52140449171
-          sri=$(git show "$sha:doc/releases/0.1.60.json" | jq -er .integrity)
-          curl -fsS --retry 4 "$registry/dsh-cindy-host/0.1.60" | jq -e --arg sri "$sri" '.dist.integrity==$sri' >/dev/null
-          tags() { curl -fsS --retry 4 -H 'Cache-Control: no-cache' "$registry/-/package/dsh-cindy-host/dist-tags"; }
-          tags | jq -e --arg t "$tag" '.latest=="0.1.60" and .[$t]=="0.1.60"' >/dev/null
-          npm dist-tag rm dsh-cindy-host "$tag" --registry "$registry"
-          tags | jq -e --arg t "$tag" '.latest=="0.1.60" and (has($t) | not)' >/dev/null
   publish:
-    if: github.event_name == 'push' || (!inputs.finish_verified_059 && !inputs.cleanup_verified_060)
+    if: github.event_name == 'push' || !inputs.finish_verified_059
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
