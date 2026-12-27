@@ -46,6 +46,16 @@ test('desktop project directory comes from native registered workspaces, not ses
   assert.deepEqual((await router(makeRequest())).payload, { ok: true, result: [] }, 'a truly empty registry is a successful empty picker');
 });
 
+test('environment-backed workspaces expose only the main directory, never a stale legacy path', async () => {
+  const { services, router } = fixture();
+  const path = resolve('main-project');
+  services.workspaceRegistry.list = () => [{ defaultEnvironmentId: 'env1', updatedAt: early, get path() { assert.fail('legacy path read'); } }];
+  services.workspaceRegistry.environments = { mainDirectory(id) { assert.equal(id, 'env1'); return path; } };
+  assert.deepEqual((await router(makeRequest())).payload, { ok: true, result: [{ path, lastUsedAt: early }] });
+  delete services.workspaceRegistry.environments;
+  assert.equal((await router(makeRequest())).payload.error.code, 'NOT_AVAILABLE');
+});
+
 test('project directory refusal stays distinct from empty; it never probes or removes an arbitrary path', async () => {
   const { services, router } = fixture();
   const errorCode = async (...args) => (await router(makeRequest(...args))).payload.error?.code;

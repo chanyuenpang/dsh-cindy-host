@@ -31,6 +31,12 @@ const option = (name, fallback) => {
 const manifest = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
 const dshVersion = option('--dsh', null) ?? manifest.peerDependencies['@deepseek-ai/dsh-session'].split(' || ').at(-1);
 const keep = argv.includes('--keep');
+const artifact = option('--artifact', null);
+const registryInstall = argv.includes('--registry-install');
+const digest = option('--sha256', null);
+if (artifact || registryInstall || digest) {
+  assert.ok(artifact && /^[0-9a-f]{64}$/.test(digest ?? ''), 'frozen artifact mode requires --artifact and --sha256');
+}
 assert.ok(dshVersion, 'could not determine a DSH version from package.json');
 
 const work = mkdtempSync(join(tmpdir(), 'dsh-release-gate-'));
@@ -51,7 +57,7 @@ function npmCommand() {
 function isolatedEnv(extra = {}) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (/^(DSH_|CINDY_|OPENAI_|ANTHROPIC_|AZURE_|GH_|GITHUB_|NPM_CONFIG_|NPM_TOKEN$|NODE_AUTH_TOKEN$)/i.test(key)) delete env[key];
+    if (/^(ACTIONS_|DSH_|CINDY_|OPENAI_|ANTHROPIC_|AZURE_|GH_|GITHUB_|NPM_CONFIG_|NPM_TOKEN$|NODE_AUTH_TOKEN$)/i.test(key)) delete env[key];
   }
   if (process.versions.electron || process.env.ELECTRON_RUN_AS_NODE === '1') env.ELECTRON_RUN_AS_NODE = '1';
   Object.assign(env, { NPM_CONFIG_REGISTRY: 'https://registry.npmjs.org', NPM_CONFIG_USERCONFIG: anonymousNpmrc });
@@ -97,10 +103,16 @@ try {
   console.log(`release gate: dsh=${dshVersion} plugin=${manifest.version}`);
   const packDir = join(work, 'pack');
   mkdirSync(packDir);
-  run('pack', npm.command, [...npm.args, 'pack', '--pack-destination', packDir], { shell: npm.shell });
-  const tarballs = readdirSync(packDir).filter(name => name.endsWith('.tgz'));
-  assert.equal(tarballs.length, 1, `expected one packed tarball, got ${tarballs.length}`);
-  const tarball = join(packDir, tarballs[0]);
+  let tarball;
+  if (artifact) {
+    tarball = resolve(artifact);
+    assert.equal(createHash('sha256').update(readFileSync(tarball)).digest('hex'), digest, 'frozen artifact SHA-256 mismatch');
+  } else {
+    run('pack', npm.command, [...npm.args, 'pack', '--pack-destination', packDir], { shell: npm.shell });
+    const tarballs = readdirSync(packDir).filter(name => name.endsWith('.tgz'));
+    assert.equal(tarballs.length, 1, `expected one packed tarball, got ${tarballs.length}`);
+    tarball = join(packDir, tarballs[0]);
+  }
 
   const runtime = join(work, 'runtime');
   mkdirSync(runtime);
@@ -127,7 +139,8 @@ try {
   mkdirSync(workspace, { recursive: true });
   const dshEnv = isolatedEnv({ DSH_HOME: home, DSH_PROFILE: profile, DSH_PROFILE_DIR: profileDir });
   run('compose-base', process.execPath, [cli, '--profile', profile, '--from-default-profile', 'web', '--dump-config'], { cwd: workspace, env: dshEnv });
-  run('install-tarball', process.execPath, [cli, 'plugin', '--profile', profile, 'add', tarball], { cwd: workspace, env: dshEnv });
+  const installSpec = registryInstall ? `${manifest.name}@${manifest.version}` : tarball;
+  run('install-plugin', process.execPath, [cli, 'plugin', '--profile', profile, 'add', installSpec], { cwd: workspace, env: dshEnv });
   const compose = run('compose-plugin', process.execPath, [cli, '--profile', profile, '--dump-config'], { cwd: workspace, env: dshEnv });
   assert.match(compose.stdout, /dsh-cindy-host/);
   const installed = join(profileDir, 'node_modules', manifest.name);
@@ -139,7 +152,7 @@ try {
   const corePeers = join(profileDir, 'node_modules/@deepseek-ai');
   assert.ok(!existsSync(corePeers) || readdirSync(corePeers).length === 0, 'profile-local DSH SDK must be empty');
   assert.ok(JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8')).dsh.profile.bundles.includes(manifest.name));
-  console.log(`PASS dsh ${dshVersion}: native tarball install, compose, ${installedFiles.size}-file identity, host-owned peers`);
+  console.log(`PASS dsh ${dshVersion}: native ${registryInstall ? 'exact registry' : 'tarball'} install, compose, ${installedFiles.size}-file identity, host-owned peers`);
 
   const fixtureProject = join(work, 'release-only-project');
   mkdirSync(fixtureProject);

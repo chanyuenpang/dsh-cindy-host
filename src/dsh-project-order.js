@@ -1,6 +1,7 @@
 import { win32, posix } from 'node:path';
 import { searchWorkingDir } from './dsh-keyword-search.js';
 import { refusalError } from './cindy-channels.js';
+import { workspaceMainDirectory } from './dsh-recent-projects.js';
 const fail = (code, text) => refusalError(code, text);
 const unavailable = () => ({ authoritative: false, available: false, manualProjectOrder: [], projectOrder: 'activity' });
 const sameOwner = (a, b) => !!a && !!b && a.dataOwnerId === b.dataOwnerId && a.ownerGeneration === b.ownerGeneration;
@@ -25,16 +26,18 @@ export function createDshProjectOrder({ getRegistry, getController, getOwner, su
   function inspect(context) {
     context.check(); const rows = context.registry.list();
     if (!Array.isArray(rows) || rows.length > maxWorkspaces) throw fail('NOT_AVAILABLE', 'Native Workspace registry is invalid or over budget');
-    const keys = new Map(); const ids = new Set();
+    const keys = new Map(); const ids = new Set(); const identityPaths = [];
     for (const row of rows) {
       if (typeof row?.id !== 'string' || !row.id || ids.has(row.id)) throw fail('NOT_AVAILABLE', 'Invalid native Workspace identity');
-      ids.add(row.id); const key = projectOrderKey(row.path);
+      const path = workspaceMainDirectory(context.registry, row);
+      ids.add(row.id); const key = projectOrderKey(path);
+      identityPaths.push([row.id, path]);
       if (keys.has(key)) throw fail('NOT_AVAILABLE', 'Ambiguous phone project grouping maps multiple registered Workspaces to ' + key);
       keys.set(key, row.id);
     }
     const snapshot = { authoritative: true, available: true, manualProjectOrder: [...keys.keys()], projectOrder: 'custom', ownerStamp: context.stamp };
     if (Buffer.byteLength(JSON.stringify(snapshot)) > 256 * 1024) throw fail('NOT_AVAILABLE', 'Native project-order snapshot exceeds the response byte budget');
-    return { rows, keys, signature: JSON.stringify(rows.map(row => [row.id, row.path])), ids: rows.map(row => row.id), snapshot };
+    return { rows, keys, signature: JSON.stringify(identityPaths), ids: rows.map(row => row.id), snapshot };
   }
   function read() { const context = capture(); return context ? inspect(context).snapshot : unavailable(); }
   async function apply(value) {

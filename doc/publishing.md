@@ -83,6 +83,8 @@ dsh plugin --profile <profile> add dsh-cindy-host@<version>
 
 ## 5. 发布步骤
 
+> 从待发 `0.1.59` 开始，以该版[分阶段发布说明](releases/0.1.59.md)为准；下方关于直接发到 `latest` 的命令只记录旧版本做法，不再对新版执行。将有隔离安装与回环加载记录、摘要的精确附件送入既有 GitHub 可信发布工作流，先临时标签、再公开源重装和加载、最后提升 `latest`。缺验收记录必须停止。
+
 ```
 [ ] 1. 门禁：npm test / npm run audit:channels / 沙盒 acceptance / 真机 acceptance --with-prompts 105/105
 [ ] 2. 版本号 + CHANGELOG（写清验证过的 DSH 版本与本轮用户可见变化）

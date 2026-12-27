@@ -16,10 +16,14 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: dsh-cindy-host-publication
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,55 +41,16 @@ jobs:
 
       - run: npm install -g npm@12.2.3 pnpm@10.33.2
 
-      - name: Verify npm trusted publishing before the native gate
+      - run: npm ci
+      - run: npm test
+      - if: github.event_name == 'workflow_dispatch' && inputs.publish != true
+        run: node tools/verify-dsh-release.mjs
+
+      - name: Publish reviewed release asset, verify registry install, then promote
         if: github.event_name == 'push' || inputs.publish == true
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
-          $metadata = Invoke-RestMethod https://registry.npmjs.org/dsh-cindy-host
-          if ($metadata.versions.($pkg.version)) {
-            Write-Host "dsh-cindy-host@$($pkg.version) is already published; skipping publish."
-            exit 0
-          }
-          $cli = Join-Path (npm root -g) 'npm/bin/npm-cli.js'
-          node $cli --version
-          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
-            $tag = "v$($pkg.version)"
-            $filename = "$($pkg.name)-$($pkg.version).tgz"
-            $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$filename"
-            $asset = Join-Path $env:RUNNER_TEMP $filename
-            $response = Invoke-WebRequest $url -OutFile $asset -SkipHttpErrorCheck -PassThru
-            if ($response.StatusCode -eq 200) {
-              $packDir = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'release-check')
-              node $cli pack --ignore-scripts --silent --pack-destination $packDir.FullName
-              if ($LASTEXITCODE) { throw 'npm pack failed' }
-              $expected = (Get-FileHash (Join-Path $packDir.FullName $filename) -Algorithm SHA256).Hash
-              $actual = (Get-FileHash $asset -Algorithm SHA256).Hash
-              if ($actual -ne $expected) { throw "GitHub asset SHA256 $actual differs from checkout $expected" }
-              Write-Host "GitHub release asset verified: $actual"
-            } elseif ($response.StatusCode -ne 404) { throw "Release download HTTP $($response.StatusCode)" }
-          }
-          if (!$env:ACTIONS_ID_TOKEN_REQUEST_URL -or !$env:ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
-            throw 'GitHub OIDC unavailable: check id-token permission'
-          }
-          # npm dry-run does a real OIDC exchange, but exits 0 even on ENEEDAUTH.
-          # Report only the exchange status, never raw request URLs or response bodies.
-          $log = node $cli publish --dry-run --ignore-scripts --access public --loglevel=verbose 2>&1 | Out-String
-          if ($LASTEXITCODE) { throw 'npm publish preflight failed' }
-          if ($log -notmatch 'oidc Successfully retrieved and set token') {
-            $code = [regex]::Match($log, 'POST (\d{3}) https://registry\.npmjs\.org/-/npm/v1/oidc/token/exchange/').Groups[1].Value
-            if ($code) { throw "npm denied OIDC exchange (HTTP $code). Check trusted publisher repository, workflow and environment." }
-            throw 'npm did not confirm OIDC exchange; check the CLI version and GitHub identity service'
-          }
-          Write-Host 'npm OIDC exchange succeeded'
-          "PUBLISH_NPM_CLI=$cli" >> $env:GITHUB_ENV
-
-      - run: npm ci
-      - run: npm test
-      - run: node tools/verify-dsh-release.mjs
-
-      - name: Publish unless already on npm
-        if: (github.event_name == 'push' || inputs.publish == true) && env.PUBLISH_NPM_CLI != ''
-        shell: pwsh
-        run: node $env:PUBLISH_NPM_CLI publish --access public --provenance
+          $env:PUBLISH_NPM_CLI = Join-Path (npm root -g) 'npm/bin/npm-cli.js'
+          $env:npm_execpath = $env:PUBLISH_NPM_CLI
+          node tools/publish-reviewed.mjs
+          exit $LASTEXITCODE

@@ -29,6 +29,17 @@ test('Windows case/slash keys and worktree grouping map only if a unique registe
   const ambiguous = fixture(['/repo', '/repo/.worktrees/branch']); assert.throws(() => ambiguous.port.read(), /Ambiguous/); assert.equal(ambiguous.moves.length, 0);
   assert.equal(projectOrderKey('/Case/Path'), 'local:/Case/Path');
 });
+test('environment-backed native order resolves current paths and refuses ambiguous moves', async () => {
+  const paths = { x: '/one', y: '/two' };
+  const owner = { dataOwnerId: 'fixture', ownerGeneration: 1 };
+  const registry = { list: () => ['x', 'y'].map(id => ({ id, defaultEnvironmentId: id })), environments: { mainDirectory: id => paths[id] } };
+  const controller = { insertBefore: () => assert.fail('ambiguous move') };
+  const port = createDshProjectOrder({ getRegistry: () => registry, getController: () => controller, getOwner: () => owner });
+  assert.deepEqual(port.read().manualProjectOrder, ['local:/one', 'local:/two']);
+  paths.y = paths.x;
+  await assert.rejects(port.apply({ ...owner, projectOrder: 'custom', manualProjectOrder: ['local:/one'] }), /Ambiguous/);
+});
+
 test('stale account/source owner stamps cannot grant a move', async () => {
   const f = fixture(); const request = f.request(['local:/c']); f.setOwner({ dataOwnerId: 'new-account', ownerGeneration: 2 }); await assert.rejects(f.port.apply(request), /PRECONDITION_FAILED/); assert.equal(f.moves.length, 0);
 });
