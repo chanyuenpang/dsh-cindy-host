@@ -14,6 +14,10 @@
 - Registry note: **`0.1.56` was never published to npm**; it exists only as a GitHub Release attachment. The registry therefore goes from `0.1.55` straight to `0.1.57`, which includes everything from `0.1.56` (DSH `0.3.0-rc.3` and `rc.4` support).
 - Label the settings-card host line as **Cindy handshake identity** and show the **plugin release** separately (`· Cindy 握手身份 0.1.82 · 插件版本 0.1.49`), removing the "an installed Cindy desktop" misread that misdirected remote-desktop troubleshooting. Tests, README, device-management doc and the DeviceLink protocol truth doc updated. — by **@Luckyre** in [#3](https://github.com/chanyuenpang/dsh-cindy-host/pull/3); merge resolved the README conflict with 0.1.52, full suite 1393 pass / 0 fail.
 
+## 0.1.62 — 2026-12-30
+
+- Admit the exact DSH 0.4.0-rc.2 and 0.4.1-alpha.1 releases and the latter's Schemastery 3.21.1-alpha.1 peer. No change to phone pairing, saved settings or the wire protocol.
+
 ## 0.1.61 — 2026-12-28
 
 - Read the saved phone connection settings from the volatile Config reference at cold start. Recover if the Windows credential service arrives during startup. No credential migration or change to the Cindy handshake.

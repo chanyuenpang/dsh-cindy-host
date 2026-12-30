@@ -6,6 +6,8 @@ Releases are published to npm through GitHub Actions trusted publishing; see [th
 
 ## Requirements and installation
 
+Version **0.1.62** adds DSH `0.4.0-rc.2` and `0.4.1-alpha.1`. Earlier supported versions and the Cindy handshake are unchanged.
+
 Version **0.1.61** restores the saved phone connection switch at startup, before Settings opens. An enabled Host attempts to resume its saved session. The settings page waits for a status response instead of prompting for another code during recovery.
 
 Version **0.1.60** updates sign-in in Settings → Cindy Phone Link. Choose your phone's account region to see available methods, then follow the prompts for the selected method. The DSH peer allowlist is unchanged from 0.1.59.
@@ -20,12 +22,12 @@ Cindy DeviceLink uses wire protocol 1. The settings page shows `0.1.82` as the *
 
 **Upgrade boundary:** list discovery temporarily excludes sessions explicitly reported by DSH as `migration-required`; their logs are not deleted. Native migration back to the current format restores discovery. One native catalog read still aborts after five seconds, but a whole list call — queueing behind a shared catalog scan included — now has a ten-second budget under Cindy controllers' twelve-second list deadline, so a late `fresh` refresh no longer times out merely for waiting behind another controller's in-flight scan. Initial coverage of a very large corpus can still exceed that budget. Do not clear credentials or repeatedly sign in to mask synchronization failures. See [0.1.44 scope and verification](<doc/releases/0.1.44.md>).
 
-The Agent, Session and Settings peer allowlist includes `0.4.0-rc.1`, `0.4.0-alpha.3`, `0.4.0-alpha.1`, `0.3.0-rc.5`, `0.3.0-rc.4`, `0.3.0-rc.3`, `0.3.0-rc.2`, `0.3.0-rc.1`, `0.3.0-alpha.1`, `0.2.3-alpha.4`, `0.2.3-alpha.3`, `0.2.3-alpha.2`, `0.2.2-rc.5`, `0.2.2-rc.3`, `0.2.2-rc.2`, `0.2.2-rc.1`, `0.2.2-alpha.2` and `0.2.1-rc.3` through `0.2.1-rc.5`. Other versions, including `0.3.0` stable, are not implied. Real Cindy sign-in and handset use require account-based testing.
+The Agent, Session and Settings peer allowlist includes `0.4.1-alpha.1`, `0.4.0-rc.2`, `0.4.0-rc.1`, `0.4.0-alpha.3`, `0.4.0-alpha.1`, `0.3.0-rc.5`, `0.3.0-rc.4`, `0.3.0-rc.3`, `0.3.0-rc.2`, `0.3.0-rc.1`, `0.3.0-alpha.1`, `0.2.3-alpha.4`, `0.2.3-alpha.3`, `0.2.3-alpha.2`, `0.2.2-rc.5`, `0.2.2-rc.3`, `0.2.2-rc.2`, `0.2.2-rc.1`, `0.2.2-alpha.2` and `0.2.1-rc.3` through `0.2.1-rc.5`. Other versions, including `0.3.0` stable, are not implied. Real Cindy sign-in and handset use require account-based testing.
 
 Install the exact release in a CLI-managed profile:
 
 ```sh
-dsh plugin --profile <profile> add dsh-cindy-host@0.1.61
+dsh plugin --profile <profile> add dsh-cindy-host@0.1.62
 ```
 
 Reload the Host plugin after installation. A full DSH restart is separate. Keep existing Cindy sign-in, device identity and settings; do not run two Host processes with the same identity.
