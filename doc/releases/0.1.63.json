@@ -1,0 +1,10 @@
+{
+  "version": "0.1.63",
+  "previousLatest": "0.1.62",
+  "sha256": "bcc7b58e81b2093d2cb9f001e5a652b51791fe5ebf870d1ece63adfd88c2f4c1",
+  "integrity": "sha512-5q69i/SjCNRiLubDM47+UW+wZUrzuPgq9TXqVUXMeHTyRgEkFFduDxEvU5ecOqQ8cYRvf//zdWDeaEc5sV9clQ==",
+  "targets": [
+    "0.4.0-rc.2",
+    "0.4.1-alpha.2"
+  ]
+}

@@ -24,6 +24,18 @@ function setup(initial = [item('a')], extra = {}) {
 test('requires the native controller', () => {
   assert.throws(() => createSessionControllerSource({}), /requires sessionController/);
 });
+test('a released stored session survives added(unavailable); exact absence after removal drops it', async t => {
+  const row = item('stored');
+  const env = setup([{ ...row, agentAvailable: true }]); t.after(() => env.source.dispose());
+  await env.source.listSessions();
+  const released = { ...row, agentAvailable: false, running: false };
+  env.set([released]); env.emit('api-session/added', released);
+  await env.source.titlesSettled();
+  assert.equal(env.source.peekSession('stored')?.id, 'stored');
+  env.set([]); env.emit('api-session/removed', 'stored');
+  await env.source.titlesSettled();
+  assert.ok(!env.source.peekSession('stored'));
+});
 test('one core owner supplies exact title, route, permission and paired activity time', async t => {
   const row = item('a'); row.projections.values.modelSelection = { next: { model: 'gpt', provider: 'openai', reasoningEffort: 'high' } };
   row.projections.values.permissions = { currentValue: 'read-only' };
